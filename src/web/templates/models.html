@@ -1,0 +1,685 @@
+{% extends "base.html" %}
+
+{% block title %}Models - Fabric Fusion Dashboard{% endblock %}
+
+{% block content %}
+<div class="p-6 max-w-5xl mx-auto animate-fade-in">
+    <div class="flex justify-between items-center mb-6">
+        <h2 class="text-2xl font-bold text-slate-900">Models</h2>
+        <div class="flex items-center gap-2">
+            <label for="model-multi-upload" class="cursor-pointer bg-indigo-600 text-white font-semibold px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors">
+                <i class="fa-solid fa-upload mr-2"></i>Upload Models
+            </label>
+            <input type="file" id="model-multi-upload" class="hidden" accept="image/*" multiple>
+        </div>
+    </div>
+    
+    <!-- Image Limits Info -->
+    <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+        <div class="flex items-start">
+            <i class="fa-solid fa-info-circle text-blue-600 mt-1 mr-3"></i>
+            <div class="flex-1">
+                <h3 class="text-sm font-semibold text-blue-900 mb-2">Image Upload Limits</h3>
+                <div class="text-sm text-blue-800 space-y-1">
+                    <p><strong>File Size:</strong> Maximum 16MB per file</p>
+                    <p><strong>Dimensions:</strong> Minimum 500×500 pixels, Maximum 3000×3000 pixels</p>
+                    <p><strong>Formats:</strong> PNG, JPG, JPEG, WEBP</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="models-list" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+        <!-- Models will be dynamically loaded here -->
+        <div class="col-span-full text-center p-8 text-slate-500">
+            <p>No models found. Upload one to get started.</p>
+        </div>
+    </div>
+    
+    <!-- Pagination Controls -->
+    <div id="pagination-container" class="mt-8 flex justify-center items-center gap-2" style="display: none;">
+        <button id="prev-page" class="px-3 py-2 text-sm font-medium text-slate-500 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed">
+            <i class="fa-solid fa-chevron-left mr-1"></i>Previous
+        </button>
+        
+        <div id="page-numbers" class="flex gap-1">
+            <!-- Page numbers will be dynamically generated here -->
+        </div>
+        
+        <button id="next-page" class="px-3 py-2 text-sm font-medium text-slate-500 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed">
+            Next<i class="fa-solid fa-chevron-right ml-1"></i>
+        </button>
+        
+        <div class="ml-4 text-sm text-slate-600">
+            <span id="pagination-info">Showing 0-0 of 0</span>
+        </div>
+    </div>
+</div>
+
+<!-- Model Library Modal -->
+<div id="model-library-modal" class="modal library-modal">
+    <div class="modal-content">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="text-xl font-bold">Model Library</h3>
+            <button class="text-slate-500 hover:text-slate-800 text-2xl" data-modal-close="model-library-modal">&times;</button>
+        </div>
+        <div class="mb-4 relative" id="model-tag-filter-container">
+            <div class="w-full px-3 py-1.5 border border-slate-300 rounded-lg flex items-center flex-wrap gap-1 cursor-text" data-dropdown-toggle="model-tag-dropdown">
+                <div id="model-selected-tags" class="flex flex-wrap gap-1">
+                    <!-- Selected tags pills are rendered here by JS -->
+                </div>
+                <input type="text" id="model-filter-input" placeholder="Search or select tags..." class="flex-grow p-1 border-0 focus:ring-0 text-sm">
+            </div>
+            <div id="model-tag-dropdown" class="dropdown-menu w-full mt-1 bg-white border border-slate-200 rounded-lg shadow-lg z-20">
+                <div id="model-available-tags" class="p-2 flex flex-wrap gap-1 max-h-40 overflow-y-auto">
+                    <!-- Available tags are rendered here by JS -->
+                </div>
+            </div>
+        </div>
+        <div id="model-library-grid" class="flex-1 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 p-2 bg-slate-50 rounded-lg">
+            <!-- Models will be dynamically inserted here -->
+        </div>
+        <div class="flex justify-end gap-2 pt-4 border-t border-slate-200">
+            <button type="button" class="px-4 py-2 bg-slate-200 text-slate-700 font-semibold rounded-lg hover:bg-slate-300 transition-colors" data-modal-close="model-library-modal">
+                Cancel
+            </button>
+            <button type="button" id="confirm-model-selection" class="px-4 py-2 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 transition-colors">
+                Confirm Selection
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Model management functionality
+let models = [];
+let tags = [];
+let currentPage = 1;
+let pagination = {
+    page: 1,
+    per_page: 12,
+    total_count: 0,
+    total_pages: 0,
+    has_prev: false,
+    has_next: false
+};
+
+// Initialize models data from API
+async function initializeModels() {
+    // Load tags from API
+    try {
+        const tagsResponse = await fetch('/api/tags');
+        const tagsData = await tagsResponse.json();
+        
+        if (tagsData.success) {
+            tags = tagsData.tags;
+        } else {
+            console.error('Failed to load tags:', tagsData.error);
+        }
+    } catch (error) {
+        console.error('Error loading tags:', error);
+    }
+    
+    // Load models from API with pagination
+    await loadModelsPage(currentPage);
+}
+
+async function loadModelsPage(page) {
+    try {
+        const modelsResponse = await fetch(`/api/models?page=${page}&per_page=12`);
+        const modelsData = await modelsResponse.json();
+        
+        if (modelsData.success) {
+            models = modelsData.models.map(model => ({
+                id: model.id,
+                name: model.name,
+                url: model.file_url,
+                file_path: model.file_path,
+                file_size: model.file_size,
+                mime_type: model.mime_type,
+                tags: model.tags || [], // Tags are now included in the API response
+                width: model.width,
+                height: model.height
+            }));
+            
+            // Update pagination info
+            pagination = modelsData.pagination;
+            currentPage = page;
+        } else {
+            console.error('Failed to load models:', modelsData.error);
+            models = [];
+            pagination = {
+                page: 1,
+                per_page: 12,
+                total_count: 0,
+                total_pages: 0,
+                has_prev: false,
+                has_next: false
+            };
+        }
+    } catch (error) {
+        console.error('Error loading models:', error);
+        models = [];
+        pagination = {
+            page: 1,
+            per_page: 12,
+            total_count: 0,
+            total_pages: 0,
+            has_prev: false,
+            has_next: false
+        };
+    }
+    
+    renderModelsList();
+    renderPagination();
+}
+
+function renderModelsList() {
+    const container = document.getElementById('models-list');
+    
+    if (models.length === 0) {
+        container.innerHTML = '<div class="col-span-full text-center p-8 text-slate-500">No models found. Upload one to get started.</div>';
+        return;
+    }
+    
+    container.innerHTML = models.map(model => {
+        // Check if we need to add warning
+        const needsWarning = model.width && model.height && (model.width < 500 || model.height < 500);
+        const warningHtml = needsWarning ? `
+            <div class="dimension-warning">
+                <div class="dimension-warning-tooltip">Model image dimensions (${model.width}x${model.height}px) are below the minimum required size of 500x500px. This may result in poor quality output.</div>
+                !
+            </div>
+        ` : '';
+        
+        return `
+        <div class="relative bg-white rounded-xl shadow-lg group flex flex-col">
+            <div class="w-full h-64 overflow-hidden rounded-t-xl image-wrapper">
+                <img src="${escapeHtml(model.url)}" alt="${escapeHtml(model.name)}" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105">
+                ${warningHtml}
+            </div>
+            <div class="p-4 flex-1 flex flex-col">
+                <div class="flex items-center justify-between mb-2">
+                    <input type="text" value="${escapeHtml(model.name)}" class="text-sm font-medium text-slate-900 border-b border-dashed border-slate-300 focus:outline-none focus:border-indigo-500 w-full bg-transparent p-0 rename-model-input" data-model-id="${model.id}">
+                </div>
+                <div class="flex flex-wrap gap-1 mt-2 mb-2">
+                    ${model.tags.map(tag => `<span class="tag-badge px-2 py-1 text-xs font-semibold bg-slate-100 text-slate-700 rounded-full">${escapeHtml(tag)} <i class="fa-solid fa-times text-[10px] ml-1 cursor-pointer delete-tag-btn" data-model-id="${model.id}" data-tag-name="${escapeHtml(tag)}"></i></span>`).join('')}
+                </div>
+                <div class="flex items-center justify-between mt-auto">
+                    <div class="relative w-full dropdown">
+                        <button class="w-full text-sm text-slate-500 hover:text-indigo-600 transition-colors text-left flex items-center justify-between dropdown-toggle">
+                            Add Tags <i class="fa-solid fa-plus-circle ml-2"></i>
+                        </button>
+                        <div class="dropdown-menu absolute right-0 mt-2 w-full bg-white rounded-md shadow-lg py-1 ring-1 ring-black ring-opacity-5">
+                            ${tags.map(tag => `<a href="#" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 add-tag-option" data-tag-name="${escapeHtml(tag.name)}" data-model-id="${model.id}">${escapeHtml(tag.name)}</a>`).join('')}
+                        </div>
+                    </div>
+                    <button class="delete-btn text-red-500 hover:text-red-700 transition-colors ml-2" data-model-id="${model.id}">
+                        <i class="fa-solid fa-trash-alt"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    `;
+    }).join('');
+}
+
+function renderPagination() {
+    const container = document.getElementById('pagination-container');
+    const prevBtn = document.getElementById('prev-page');
+    const nextBtn = document.getElementById('next-page');
+    const pageNumbers = document.getElementById('page-numbers');
+    const paginationInfo = document.getElementById('pagination-info');
+    
+    // Show/hide pagination based on total pages
+    if (pagination.total_pages <= 1) {
+        container.style.display = 'none';
+        return;
+    } else {
+        container.style.display = 'flex';
+    }
+    
+    // Update prev/next buttons
+    prevBtn.disabled = !pagination.has_prev;
+    nextBtn.disabled = !pagination.has_next;
+    
+    // Generate page numbers
+    let pageNumbersHtml = '';
+    const currentPage = pagination.page;
+    const totalPages = pagination.total_pages;
+    
+    // Show up to 5 page numbers around current page
+    let startPage = Math.max(1, currentPage - 2);
+    let endPage = Math.min(totalPages, currentPage + 2);
+    
+    // Adjust if we're near the beginning or end
+    if (endPage - startPage < 4) {
+        if (startPage === 1) {
+            endPage = Math.min(totalPages, startPage + 4);
+        } else {
+            startPage = Math.max(1, endPage - 4);
+        }
+    }
+    
+    // Add first page and ellipsis if needed
+    if (startPage > 1) {
+        pageNumbersHtml += `<button class="page-btn px-3 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50" data-page="1">1</button>`;
+        if (startPage > 2) {
+            pageNumbersHtml += `<span class="px-3 py-2 text-sm text-slate-500">...</span>`;
+        }
+    }
+    
+    // Add page numbers
+    for (let i = startPage; i <= endPage; i++) {
+        const isActive = i === currentPage;
+        pageNumbersHtml += `<button class="page-btn px-3 py-2 text-sm font-medium ${isActive ? 'text-white bg-indigo-600 border-indigo-600' : 'text-slate-700 bg-white border-slate-300 hover:bg-slate-50'} border rounded-lg" data-page="${i}">${i}</button>`;
+    }
+    
+    // Add last page and ellipsis if needed
+    if (endPage < totalPages) {
+        if (endPage < totalPages - 1) {
+            pageNumbersHtml += `<span class="px-3 py-2 text-sm text-slate-500">...</span>`;
+        }
+        pageNumbersHtml += `<button class="page-btn px-3 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50" data-page="${totalPages}">${totalPages}</button>`;
+    }
+    
+    pageNumbers.innerHTML = pageNumbersHtml;
+    
+    // Update pagination info
+    const startItem = (currentPage - 1) * pagination.per_page + 1;
+    const endItem = Math.min(currentPage * pagination.per_page, pagination.total_count);
+    paginationInfo.textContent = `Showing ${startItem}-${endItem} of ${pagination.total_count}`;
+}
+
+// Event listeners
+document.addEventListener('DOMContentLoaded', function() {
+    initializeModels();
+    
+    // Multi-file upload
+    document.getElementById('model-multi-upload').addEventListener('change', function(e) {
+        handleMultiModelUpload(e.target.files);
+    });
+    
+    // Model name editing with auto-save
+    document.addEventListener('input', function(e) {
+        if (e.target.classList.contains('rename-model-input')) {
+            const modelId = parseInt(e.target.dataset.modelId);
+            const model = models.find(m => m.id === modelId);
+            if (model) {
+                model.name = e.target.value;
+                
+                // Auto-save after 1 second of no typing
+                clearTimeout(model.saveTimeout);
+                model.saveTimeout = setTimeout(() => {
+                    saveModel(modelId);
+                }, 1000);
+            }
+        }
+    });
+    
+    // Delete model
+    document.addEventListener('click', function(e) {
+        if (e.target.closest('.delete-btn')) {
+            const modelId = parseInt(e.target.closest('.delete-btn').dataset.modelId);
+            handleDeleteModel(modelId);
+        }
+        
+        // Add tag to model
+        if (e.target.closest('.add-tag-option')) {
+            e.preventDefault();
+            const modelId = parseInt(e.target.closest('.add-tag-option').dataset.modelId);
+            const tagName = e.target.closest('.add-tag-option').dataset.tagName;
+            handleAddModelTag(modelId, tagName);
+        }
+        
+        // Delete tag from model
+        if (e.target.closest('.delete-tag-btn')) {
+            const modelId = parseInt(e.target.closest('.delete-tag-btn').dataset.modelId);
+            const tagName = e.target.closest('.delete-tag-btn').dataset.tagName;
+            handleDeleteModelTag(modelId, tagName);
+        }
+        
+        // Pagination event handlers
+        if (e.target.id === 'prev-page') {
+            e.preventDefault();
+            if (pagination.has_prev) {
+                loadModelsPage(currentPage - 1);
+            }
+        }
+        
+        if (e.target.id === 'next-page') {
+            e.preventDefault();
+            if (pagination.has_next) {
+                loadModelsPage(currentPage + 1);
+            }
+        }
+        
+        if (e.target.classList.contains('page-btn')) {
+            e.preventDefault();
+            const page = parseInt(e.target.dataset.page);
+            if (page !== currentPage) {
+                loadModelsPage(page);
+            }
+        }
+    });
+});
+
+// Helper function to validate image dimensions
+function validateImageDimensions(file, minWidth = 500, minHeight = 500) {
+    return new Promise((resolve, reject) => {
+        if (!file || !file.type.startsWith('image/')) {
+            reject(new Error('Please select a valid image file.'));
+            return;
+        }
+        
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const img = new Image();
+            img.onload = () => {
+                if (img.width < minWidth || img.height < minHeight) {
+                    reject(new Error(`${file.name}: Image dimensions (${img.width}x${img.height}px) are below the minimum required size of ${minWidth}x${minHeight}px. Please upload a larger image.`));
+                } else {
+                    resolve();
+                }
+            };
+            img.onerror = () => {
+                reject(new Error(`${file.name}: Failed to load image for validation.`));
+            };
+            img.src = e.target.result;
+        };
+        reader.onerror = () => {
+            reject(new Error(`${file.name}: Failed to read image file.`));
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+async function handleMultiModelUpload(files) {
+    // First, validate all files before uploading
+    const validationPromises = [];
+    const validFiles = [];
+    
+    for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        validationPromises.push(
+            validateImageDimensions(file, 500, 500)
+                .then(() => {
+                    validFiles.push(file);
+                })
+                .catch((error) => {
+                    console.error('Validation error:', error);
+                    showToast(error.message, 'error');
+                })
+        );
+    }
+    
+    // Wait for all validations to complete
+    await Promise.all(validationPromises);
+    
+    if (validFiles.length === 0) {
+        showToast('No valid images to upload. All images must be at least 500x500 pixels.', 'error');
+        // Clear the file input
+        document.getElementById('model-multi-upload').value = '';
+        return;
+    }
+    
+    if (validFiles.length < files.length) {
+        showToast(`${validFiles.length} of ${files.length} image(s) passed validation and will be uploaded.`, 'warning');
+    }
+    
+    // Check file sizes before upload (10MB limit as example, adjust as needed)
+    const maxFileSize = 10 * 1024 * 1024; // 10MB
+    const oversizedFiles = validFiles.filter(file => file.size > maxFileSize);
+    if (oversizedFiles.length > 0) {
+        const oversizedNames = oversizedFiles.map(f => `${f.name} (${(f.size / 1024 / 1024).toFixed(2)}MB)`).join(', ');
+        showToast(`Some files are too large (max ${maxFileSize / 1024 / 1024}MB): ${oversizedNames}`, 'error');
+        validFiles = validFiles.filter(file => file.size <= maxFileSize);
+    }
+    
+    if (validFiles.length === 0) {
+        document.getElementById('model-multi-upload').value = '';
+        return;
+    }
+    
+    const uploadPromises = [];
+    
+    for (let i = 0; i < validFiles.length; i++) {
+        const file = validFiles[i];
+        
+        console.log(`Uploading model ${i + 1}/${validFiles.length}:`, {
+            name: file.name,
+            size: file.size,
+            type: file.type
+        });
+        
+        // Create FormData for file upload
+        const formData = new FormData();
+        formData.append('file', file);
+        
+        // Upload file to server
+        const uploadPromise = fetch('/api/upload', {
+            method: 'POST',
+            body: formData
+        }).then(async (response) => {
+            console.log(`Upload response for ${file.name}:`, response.status, response.statusText);
+            console.log('Response headers:', Object.fromEntries(response.headers.entries()));
+            
+            // Check if response is JSON before parsing
+            const contentType = response.headers.get('content-type');
+            let result;
+            if (contentType && contentType.includes('application/json')) {
+                result = await response.json();
+            } else {
+                const text = await response.text();
+                console.error(`Non-JSON response for ${file.name}:`, text.substring(0, 500));
+                if (response.status === 413) {
+                    throw new Error(`${file.name}: File is too large. Please use a smaller image file.`);
+                }
+                throw new Error(`${file.name}: Upload failed: ${response.status} ${response.statusText}`);
+            }
+            
+            if (response.ok) {
+                console.log(`Upload success for ${file.name}:`, result);
+                
+                // Create model in database
+                const modelData = {
+                    name: file.name,
+                    file_path: result.filename, // Store just the filename, full path will be constructed in backend
+                    file_url: result.url,      // The upload endpoint returns 'url'
+                    file_size: file.size,
+                    mime_type: file.type
+                };
+                
+                console.log(`Creating model for ${file.name} with data:`, modelData);
+                
+                const modelResponse = await fetch('/api/models', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(modelData)
+                });
+                
+                console.log(`Model creation response for ${file.name}:`, modelResponse.status, modelResponse.statusText);
+                console.log('Model creation response headers:', Object.fromEntries(modelResponse.headers.entries()));
+                
+                // Check if response is JSON before parsing
+                const modelContentType = modelResponse.headers.get('content-type');
+                let modelResult;
+                if (modelContentType && modelContentType.includes('application/json')) {
+                    modelResult = await modelResponse.json();
+                } else {
+                    const text = await modelResponse.text();
+                    console.error(`Model creation non-JSON response for ${file.name}:`, text.substring(0, 500));
+                    throw new Error(`${file.name}: Model creation failed: ${modelResponse.status} ${modelResponse.statusText}. Response: ${text.substring(0, 200)}`);
+                }
+                
+                console.log(`Model creation result for ${file.name}:`, modelResult);
+                
+                if (modelResult.success) {
+                    return {
+                        id: modelResult.model.id,
+                        name: modelResult.model.name,
+                        url: modelResult.model.file_url,
+                        file_path: modelResult.model.file_path,
+                        file_size: modelResult.model.file_size,
+                        mime_type: modelResult.model.mime_type,
+                        tags: []
+                    };
+                } else {
+                    throw new Error(`${file.name}: ${modelResult.error || 'Failed to create model'}`);
+                }
+            } else {
+                throw new Error(`${file.name}: ${result.error || 'File upload failed'}`);
+            }
+        }).catch(error => {
+            console.error(`Error processing ${file.name}:`, error);
+            console.error('Error stack:', error.stack);
+            throw error;
+        });
+        
+        uploadPromises.push(uploadPromise);
+    }
+    
+    try {
+        const newModels = await Promise.all(uploadPromises);
+        console.log(`Successfully uploaded ${newModels.length} model(s):`, newModels);
+        // Refresh the current page to show new models
+        await loadModelsPage(currentPage);
+        showToast(`Successfully uploaded ${newModels.length} model(s).`);
+        // Clear the file input
+        document.getElementById('model-multi-upload').value = '';
+    } catch (error) {
+        console.error('Error uploading models:', error);
+        console.error('Error stack:', error.stack);
+        const errorMessage = error.message || 'Unknown error occurred';
+        showToast('Error uploading models: ' + errorMessage, 'error');
+    }
+}
+
+async function handleDeleteModel(modelId) {
+    if (confirm('Are you sure you want to delete this model?')) {
+        try {
+            const response = await fetch(`/api/models/${modelId}`, {
+                method: 'DELETE'
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                // Refresh the current page to reflect the deletion
+                await loadModelsPage(currentPage);
+                showToast('Model deleted successfully.');
+            } else {
+                showToast('Failed to delete model: ' + result.error, 'error');
+            }
+        } catch (error) {
+            console.error('Error deleting model:', error);
+            showToast('Error deleting model: ' + error.message, 'error');
+        }
+    }
+}
+
+async function saveModel(modelId) {
+    const model = models.find(m => m.id === modelId);
+    if (!model) return;
+    
+    try {
+        const response = await fetch(`/api/models/${modelId}`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                name: model.name
+            })
+        });
+        
+        const result = await response.json();
+        
+        if (!result.success) {
+            console.error('Failed to save model:', result.error);
+            showToast('Failed to save model: ' + result.error, 'error');
+        }
+    } catch (error) {
+        console.error('Error saving model:', error);
+        showToast('Error saving model: ' + error.message, 'error');
+    }
+}
+
+async function handleAddModelTag(modelId, tagName) {
+    const model = models.find(m => m.id === modelId);
+    if (!model) return;
+    
+    try {
+        // Update tags for this model entity
+        const response = await fetch(`/api/tags/entity/model/${modelId}`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ tags: [...model.tags, tagName] })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            model.tags = data.tags.map(tag => tag.name);
+            renderModelsList();
+            showToast(`Tag "${tagName}" added to model.`);
+        } else {
+            showToast('Failed to add tag: ' + data.error, 'error');
+        }
+    } catch (error) {
+        console.error('Error adding tag to model:', error);
+        showToast('Error adding tag: ' + error.message, 'error');
+    }
+}
+
+async function handleDeleteModelTag(modelId, tagName) {
+    const model = models.find(m => m.id === modelId);
+    if (!model) return;
+    
+    try {
+        // Update tags for this model entity
+        const updatedTags = model.tags.filter(t => t !== tagName);
+        const response = await fetch(`/api/tags/entity/model/${modelId}`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ tags: updatedTags })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            model.tags = data.tags.map(tag => tag.name);
+            renderModelsList();
+            showToast(`Tag "${tagName}" removed from model.`);
+        } else {
+            showToast('Failed to remove tag: ' + data.error, 'error');
+        }
+    } catch (error) {
+        console.error('Error removing tag from model:', error);
+        showToast('Error removing tag: ' + error.message, 'error');
+    }
+}
+
+function showToast(message, type = 'success') {
+    // Simple toast implementation with high z-index to appear above modals
+    const toast = document.createElement('div');
+    const bgColor = type === 'success' ? 'bg-green-500' : type === 'warning' ? 'bg-yellow-500' : 'bg-red-500';
+    toast.className = `fixed top-4 right-4 px-4 py-2 rounded-lg text-white shadow-lg ${bgColor}`;
+    toast.style.zIndex = '10002'; // Higher than modal (1000) and base toast (1001)
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    
+    setTimeout(() => {
+        toast.remove();
+    }, 3000);
+}
+</script>
+{% endblock %}

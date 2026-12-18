@@ -1,0 +1,967 @@
+{% extends "base.html" %}
+
+{% block title %}New Batch - Fabric Fusion{% endblock %}
+
+{% block head %}
+<style>
+    /* Modal Styles */
+    .modal {
+        display: none;
+        position: fixed;
+        z-index: 1000;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        overflow: auto;
+        background-color: rgba(0,0,0,0.6);
+        align-items: center;
+        justify-content: center;
+    }
+    .modal.show {
+        display: flex;
+    }
+    .modal-content {
+        background-color: #fefefe;
+        margin: auto;
+        padding: 24px;
+        border: 1px solid #888;
+        width: 80%;
+        max-width: 500px;
+        border-radius: 0.5rem;
+        box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+    }
+    .library-modal .modal-content {
+        max-width: 80vw;
+        height: 90vh;
+        display: flex;
+        flex-direction: column;
+    }
+
+    /* Dropdown styles */
+    .dropdown-menu {
+        display: none;
+        position: absolute;
+        z-index: 20;
+    }
+    .dropdown-menu.active {
+        display: block;
+    }
+
+    /* Tooltip styles */
+    .tooltip-container {
+        position: relative;
+        display: inline-block;
+    }
+    .tooltip-text {
+        position: absolute;
+        bottom: 125%;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 300px;
+        background-color: #1f2937;
+        color: #fff;
+        text-align: left;
+        border-radius: 6px;
+        padding: 8px 12px;
+        font-size: 14px;
+        line-height: 1.4;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        white-space: normal;
+        word-wrap: break-word;
+        z-index: 1000;
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity 0.3s, visibility 0.3s;
+        pointer-events: none;
+    }
+    .tooltip-text::after {
+        content: "";
+        position: absolute;
+        top: 100%;
+        left: 50%;
+        transform: translateX(-50%);
+        border-width: 5px;
+        border-style: solid;
+        border-color: #1f2937 transparent transparent transparent;
+    }
+    .tooltip-container:hover .tooltip-text {
+        opacity: 1;
+        visibility: visible;
+    }
+
+    /* Selected item styles */
+    .selected-item {
+        outline: 3px solid #4f46e5;
+        outline-offset: 2px;
+        box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.5);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="py-6 px-[15px] max-w-4xl mx-auto">
+    <h2 class="text-2xl font-bold text-slate-900 mb-6">Create Batch</h2>
+    
+    <!-- Image Usage Display -->
+    <div id="image-usage-display" class="mb-6 p-4 bg-slate-50 rounded-lg border border-slate-200">
+        <div class="flex justify-between items-center mb-3">
+            <h3 class="text-lg font-semibold text-slate-800">Your Image Usage</h3>
+            <button type="button" id="refresh-usage" class="text-sm text-indigo-600 hover:text-indigo-800 font-medium">
+                <i class="fa-solid fa-refresh mr-1"></i>Refresh
+            </button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="text-center">
+                <div class="text-2xl font-bold text-indigo-600" id="images-today">-</div>
+                <div class="text-sm text-slate-600">Your Images Today</div>
+                <div class="text-xs text-slate-500" id="daily-limit">Limit: -</div>
+            </div>
+            <div class="text-center">
+                <div class="text-2xl font-bold text-indigo-600" id="images-total">-</div>
+                <div class="text-sm text-slate-600">Your Images this Month</div>
+                <div class="text-xs text-slate-500" id="total-limit">Limit: -</div>
+            </div>
+        </div>
+        <div class="mt-3 text-center">
+            <div class="text-sm text-slate-600">
+                <span id="remaining-today">-</span> images today •
+                <span id="remaining-total">-</span> images this month
+            </div>
+        </div>
+        
+        <!-- Warning Messages -->
+        <div id="usage-warnings" class="mt-3 hidden">
+            <div id="daily-warning" class="hidden p-2 bg-yellow-50 border border-yellow-200 rounded text-sm text-yellow-800 mb-2">
+                <i class="fa-solid fa-exclamation-triangle mr-1"></i>
+                <span id="daily-warning-text"></span>
+            </div>
+            <div id="total-warning" class="hidden p-2 bg-yellow-50 border border-yellow-200 rounded text-sm text-yellow-800">
+                <i class="fa-solid fa-exclamation-triangle mr-1"></i>
+                <span id="total-warning-text"></span>
+            </div>
+        </div>
+    </div>
+
+    <form id="new-batch-form" class="bg-white p-6 rounded-lg shadow-lg">
+        <div class="mb-4">
+            <label for="batchName" class="block text-slate-700 font-medium mb-2">Batch Name <span class="text-red-500">*</span></label>
+            <input type="text" id="batchName" value="" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="e.g., Spring 2024 Collection" required>
+        </div>
+        
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-4">
+            <!-- Model Selection -->
+            <div>
+                <label class="block text-slate-700 font-medium mb-2">
+                    Model Images <span class="text-red-500">*</span>
+                </label>
+                <button type="button" id="select-model-btn" class="w-full px-4 py-2 border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-50 transition">
+                    <i class="fa-solid fa-photo-film mr-2"></i> Select Multiple from Library
+                </button>
+                <div id="selected-model-preview" class="mt-4">
+                    <p class="text-xs text-slate-500 text-center">No model selected.</p>
+                </div>
+            </div>
+            
+            <!-- Swatch & CAD Combo Selection -->
+            <div>
+                <label class="block text-slate-700 font-medium mb-2">Swatch & CAD Combos <span class="text-red-500">*</span></label>
+                <button type="button" id="select-swatch-btn" class="w-full px-4 py-2 border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-50 transition">
+                    <i class="fa-solid fa-layer-group mr-2"></i> Select from Library
+                </button>
+                <div id="selected-swatches-preview" class="mt-4">
+                    <p class="text-xs text-slate-500 text-center">No combos selected.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Initial Attempts -->
+        <div class="mb-4">
+            <label for="initialAttempts" class="block text-slate-700 font-medium mb-2">Initial Attempts</label>
+            <input type="number" id="initialAttempts" value="5" min="1" max="10" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        </div>
+
+        <!-- Matrix Preview -->
+        <div id="matrix-preview" class="hidden mb-6 p-4 bg-slate-50 border border-slate-200 rounded-lg">
+            <h4 class="text-sm font-semibold text-slate-700 mb-2">Matrix Preview</h4>
+            <div id="matrix-calculation" class="text-sm text-slate-600">
+                <!-- Matrix calculation will be shown here -->
+            </div>
+        </div>
+        
+        <!-- Base Instructions Dropdown -->
+        <div class="mb-4">
+            <label for="custom-instructions-select" class="block text-slate-700 font-medium mb-2">Base Instructions <span class="text-red-500">*</span></label>
+            <select id="custom-instructions-select" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white" required>
+                <option value="" disabled selected>Select an instruction...</option>
+            </select>
+        </div>
+        
+        <!-- Instructional Prompt -->
+        <div class="mb-4">
+            <label for="specialInstructions" class="block text-slate-700 font-medium mb-2">
+                Instructional Prompt (Optional)
+                <span class="relative inline-block ml-1 cursor-help group">
+                    <svg class="w-4 h-4 text-slate-400 hover:text-slate-600" fill="currentColor" viewBox="0 0 20 20">
+                        <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-3a1 1 0 00-.867.5 1 1 0 11-1.731-1A3 3 0 0113 8a3.001 3.001 0 01-2 2.83V11a1 1 0 11-2 0v-1a1 1 0 011-1 1 1 0 100-2zm0 8a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd"></path>
+                    </svg>
+                    <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 w-80 bg-gray-800 text-white text-sm rounded-lg px-3 py-2 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 pointer-events-none z-50">
+                        <div class="relative">
+                            This is the prompt that will be used to create this batch. You can keep it as it is and proceed with creating the batch. Alternatively, you can edit this prompt as needed for this batch.
+                            <div class="absolute top-full left-1/2 transform -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-800"></div>
+                        </div>
+                    </div>
+                </span>
+            </label>
+            <textarea id="specialInstructions" rows="3" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="Add any additional details or overrides..."></textarea>
+        </div>
+        <div id="form-error" class="hidden text-red-500 text-sm mb-4"></div>
+        <div class="text-right">
+            <button type="submit" class="px-6 py-3 bg-indigo-600 text-white font-semibold rounded-lg shadow-md hover:bg-indigo-700 transition-colors">
+                Create Batch
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- Model Library Modal -->
+<div id="model-library-modal" class="modal library-modal">
+    <div class="modal-content">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="text-xl font-bold">Model Library</h3>
+            <button class="text-slate-500 hover:text-slate-800 text-2xl" data-modal-close="model-library-modal">&times;</button>
+        </div>
+        <div class="mb-4 relative" id="model-tag-filter-container">
+            <div class="w-full px-3 py-1.5 border border-slate-300 rounded-lg flex items-center flex-wrap gap-1 cursor-text" data-dropdown-toggle="model-tag-dropdown">
+                <div id="model-selected-tags" class="flex flex-wrap gap-1">
+                    <!-- Selected tags pills are rendered here by JS -->
+                </div>
+                <input type="text" id="model-filter-input" placeholder="Search or select tags..." class="flex-grow p-1 border-0 focus:ring-0 text-sm">
+            </div>
+            <div id="model-tag-dropdown" class="dropdown-menu w-full mt-1 bg-white border border-slate-200 rounded-lg shadow-lg z-20">
+                <div id="model-available-tags" class="p-2 flex flex-wrap gap-1 max-h-40 overflow-y-auto">
+                    <!-- Available tags are rendered here by JS -->
+                </div>
+            </div>
+        </div>
+        <div id="model-library-grid" class="flex-1 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 p-2 bg-slate-50 rounded-lg">
+            <!-- Models will be dynamically inserted here -->
+        </div>
+        <div class="flex justify-end gap-2 pt-4 border-t border-slate-200">
+            <button type="button" class="px-4 py-2 bg-slate-200 text-slate-700 font-semibold rounded-lg hover:bg-slate-300 transition-colors" data-modal-close="model-library-modal">
+                Cancel
+            </button>
+            <button type="button" id="confirm-model-selection" class="px-4 py-2 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 transition-colors">
+                Confirm Selection
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Swatch & CAD Combo Library Modal -->
+<div id="swatch-library-modal" class="modal library-modal">
+    <div class="modal-content">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="text-xl font-bold">Swatch & CAD Combo Library</h3>
+            <button class="text-slate-500 hover:text-slate-800 text-2xl" data-modal-close="swatch-library-modal">&times;</button>
+        </div>
+        <div class="mb-4 relative" id="swatch-tag-filter-container">
+            <div class="w-full px-3 py-1.5 border border-slate-300 rounded-lg flex items-center flex-wrap gap-1 cursor-text" data-dropdown-toggle="swatch-tag-dropdown">
+                <div id="swatch-selected-tags" class="flex flex-wrap gap-1">
+                    <!-- Selected tags pills are rendered here by JS -->
+                </div>
+                <input type="text" id="swatch-filter-input" placeholder="Search or select tags..." class="flex-grow p-1 border-0 focus:ring-0 text-sm">
+            </div>
+            <div id="swatch-tag-dropdown" class="dropdown-menu w-full mt-1 bg-white border border-slate-200 rounded-lg shadow-lg z-20">
+                <div id="swatch-available-tags" class="p-2 flex flex-wrap gap-1 max-h-40 overflow-y-auto">
+                    <!-- Available tags are rendered here by JS -->
+                </div>
+            </div>
+        </div>
+        <div id="swatch-library-grid" class="flex-1 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 p-2 bg-slate-50 rounded-lg">
+            <!-- Swatches will be dynamically inserted here -->
+        </div>
+        <div class="flex justify-end gap-2 pt-4 border-t border-slate-200">
+            <button type="button" class="px-4 py-2 bg-slate-200 text-slate-700 font-semibold rounded-lg hover:bg-slate-300 transition-colors" data-modal-close="swatch-library-modal">
+                Cancel
+            </button>
+            <button type="button" id="confirm-swatch-selection" class="px-4 py-2 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 transition-colors">
+                Confirm Selection
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Limit Warning Modal -->
+<div id="limit-warning-modal" class="modal">
+    <div class="modal-content">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="text-xl font-bold text-amber-600">Image Limit Reached</h3>
+            <button type="button" id="limit-modal-close" class="text-slate-500 hover:text-slate-800 text-2xl leading-none">&times;</button>
+        </div>
+        <p id="limit-warning-message" class="text-slate-700 mb-3"></p>
+        <p class="text-slate-600 mb-6">Would you like to generate more images anyway?</p>
+        <div class="flex justify-end gap-3">
+            <button type="button" id="limit-modal-cancel" class="px-4 py-2 bg-slate-200 text-slate-700 font-semibold rounded-lg hover:bg-slate-300 transition-colors">Cancel</button>
+            <button type="button" id="limit-modal-confirm" class="px-4 py-2 bg-amber-600 text-white font-semibold rounded-lg hover:bg-amber-700 transition-colors">Generate Anyway</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// State management for the new batch form
+let newBatchState = {
+    // Always in matrix mode - multiple selection is default
+    models: [], // Array of selected models
+    swatchCombos: [],
+    customInstructionId: '',
+    specialInstructions: '',
+    initialAttempts: 5,
+    library: {
+        selectedModelIds: [], // Array for multiple selection
+        selectedSwatchIds: [],
+        modelFilterTags: [],
+        swatchFilterTags: []
+    }
+};
+
+// Load data on page load
+document.addEventListener('DOMContentLoaded', function() {
+    loadImageUsage();
+    loadInstructions();
+    loadModels();
+    loadSwatchCombos();
+    loadTags();
+    setupEventListeners();
+});
+
+// Load image usage data
+async function loadImageUsage() {
+    try {
+        const response = await fetch('/api/user/image-usage');
+        const data = await response.json();
+        
+        if (data.success) {
+            document.getElementById('images-today').textContent = data.images_today;
+            document.getElementById('images-total').textContent = data.images_this_month;
+            document.getElementById('daily-limit').textContent = `Limit: ${data.daily_limit}`;
+            document.getElementById('total-limit').textContent = `Limit: ${data.monthly_limit}`;
+
+            const fmtRemaining = (n) => n < 0 ? `${Math.abs(n)} over limit` : `${n} remaining`;
+            document.getElementById('remaining-today').textContent = fmtRemaining(data.remaining_today);
+            document.getElementById('remaining-total').textContent = fmtRemaining(data.remaining_this_month);
+
+            // Show warnings if needed
+            const warningsDiv = document.getElementById('usage-warnings');
+            if (data.remaining_today < 20 || data.remaining_this_month < 20) {
+                warningsDiv.classList.remove('hidden');
+
+                if (data.remaining_today < 20) {
+                    document.getElementById('daily-warning').classList.remove('hidden');
+                    document.getElementById('daily-warning-text').textContent =
+                        `You are approaching your daily image limit.`;
+                }
+
+                if (data.remaining_this_month < 20) {
+                    document.getElementById('total-warning').classList.remove('hidden');
+                    document.getElementById('total-warning-text').textContent =
+                        `You are approaching your monthly image limit.`;
+                }
+            }
+        }
+    } catch (error) {
+        console.error('Error loading image usage:', error);
+    }
+}
+
+// Load instructions for dropdown
+async function loadInstructions() {
+    try {
+        const response = await fetch('/api/instructions');
+        const data = await response.json();
+        
+        if (data.success) {
+            const select = document.getElementById('custom-instructions-select');
+            select.innerHTML = '<option value="" disabled selected>Select an instruction...</option>';
+            
+            data.instructions.forEach(instruction => {
+                const option = document.createElement('option');
+                option.value = instruction.id;
+                option.textContent = instruction.title;
+                select.appendChild(option);
+            });
+            
+            // Store instructions globally for later use
+            window.instructions = data.instructions;
+        }
+    } catch (error) {
+        console.error('Error loading instructions:', error);
+    }
+}
+
+// Load models for library
+async function loadModels() {
+    try {
+        const response = await fetch('/api/models');
+        const data = await response.json();
+        
+        if (data.success) {
+            window.models = data.models;
+        }
+    } catch (error) {
+        console.error('Error loading models:', error);
+    }
+}
+
+// Load swatch combos for library
+async function loadSwatchCombos() {
+    try {
+        // Fetch all combos by paginating through all pages
+        let allCombos = [];
+        let page = 1;
+        let hasMore = true;
+        const perPage = 100; // Maximum allowed per_page
+        
+        while (hasMore) {
+            const response = await fetch(`/api/swatch-cad?page=${page}&per_page=${perPage}`);
+            const data = await response.json();
+            
+            if (data.success) {
+                allCombos = allCombos.concat(data.combos);
+                // Check if there are more pages
+                hasMore = data.pagination && data.pagination.has_next;
+                page++;
+            } else {
+                console.error('Error loading swatch combos:', data.error);
+                hasMore = false;
+            }
+        }
+        
+        window.swatchCombos = allCombos;
+    } catch (error) {
+        console.error('Error loading swatch combos:', error);
+        window.swatchCombos = [];
+    }
+}
+
+// Load tags for filtering
+async function loadTags() {
+    try {
+        const response = await fetch('/api/tags');
+        const data = await response.json();
+        
+        if (data.success) {
+            window.tags = data.tags;
+        }
+    } catch (error) {
+        console.error('Error loading tags:', error);
+    }
+}
+
+// Setup event listeners
+function setupEventListeners() {
+    // Form submission
+    document.getElementById('new-batch-form').addEventListener('submit', handleFormSubmit);
+    
+    // Library modal buttons
+    document.getElementById('select-model-btn').addEventListener('click', openModelLibrary);
+    document.getElementById('select-swatch-btn').addEventListener('click', openSwatchLibrary);
+    
+    // Modal close buttons
+    document.querySelectorAll('[data-modal-close]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            const modalId = e.target.getAttribute('data-modal-close');
+            document.getElementById(modalId).classList.remove('show');
+        });
+    });
+    
+    // Confirm selection buttons
+    document.getElementById('confirm-model-selection').addEventListener('click', confirmModelSelection);
+    document.getElementById('confirm-swatch-selection').addEventListener('click', confirmSwatchSelection);
+    
+    // Instruction selection change
+    document.getElementById('custom-instructions-select').addEventListener('change', handleInstructionChange);
+    
+    // Initial attempts input
+    document.getElementById('initialAttempts').addEventListener('input', function() {
+        newBatchState.initialAttempts = parseInt(this.value) || 5;
+        updateMatrixPreview();
+    });
+    
+    // Refresh usage button
+    document.getElementById('refresh-usage').addEventListener('click', loadImageUsage);
+
+    // Limit warning modal
+    const limitModal = document.getElementById('limit-warning-modal');
+    document.getElementById('limit-modal-close')?.addEventListener('click', () => limitModal?.classList.remove('show'));
+    document.getElementById('limit-modal-cancel')?.addEventListener('click', () => limitModal?.classList.remove('show'));
+    document.getElementById('limit-modal-confirm')?.addEventListener('click', async () => {
+        limitModal?.classList.remove('show');
+        if (_pendingMatrixPayload) {
+            try {
+                await submitMatrixPayload({ ..._pendingMatrixPayload, force_override: true });
+            } catch (error) {
+                console.error('Force-override batch error:', error);
+                showFormError('Network error: Unable to create batch');
+            }
+        }
+    });
+    
+    // Tag filter inputs with immediate response
+    document.getElementById('model-filter-input').addEventListener('input', (e) => {
+        renderTagFilter('model');
+        // Show dropdown immediately when typing
+        document.getElementById('model-tag-dropdown').classList.add('active');
+    });
+    document.getElementById('model-filter-input').addEventListener('focus', (e) => {
+        renderTagFilter('model');
+        // Show dropdown when focused
+        document.getElementById('model-tag-dropdown').classList.add('active');
+    });
+    
+    document.getElementById('swatch-filter-input').addEventListener('input', (e) => {
+        renderTagFilter('swatch');
+        // Show dropdown immediately when typing
+        document.getElementById('swatch-tag-dropdown').classList.add('active');
+    });
+    document.getElementById('swatch-filter-input').addEventListener('focus', (e) => {
+        renderTagFilter('swatch');
+        // Show dropdown when focused
+        document.getElementById('swatch-tag-dropdown').classList.add('active');
+    });
+    
+    // Tag filter dropdowns
+    document.querySelectorAll('[data-dropdown-toggle]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            const dropdownId = e.target.getAttribute('data-dropdown-toggle');
+            document.getElementById(dropdownId).classList.toggle('active');
+        });
+    });
+    
+    // Click outside to close dropdowns
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('[data-dropdown-toggle]') && !e.target.closest('.dropdown-menu')) {
+            document.querySelectorAll('.dropdown-menu').forEach(menu => menu.classList.remove('active'));
+        }
+    });
+}
+
+
+// Update matrix preview
+function updateMatrixPreview() {
+    const matrixPreview = document.getElementById('matrix-preview');
+    const matrixCalculation = document.getElementById('matrix-calculation');
+    
+    const modelCount = newBatchState.models.length;
+    const swatchCount = newBatchState.swatchCombos.length;
+    const imagesPerCombo = parseInt(document.getElementById('initialAttempts').value) || 5;
+    
+    if (modelCount > 0 && swatchCount > 0) {
+        const totalCombinations = modelCount * swatchCount;
+        const totalImages = totalCombinations * imagesPerCombo;
+        
+        matrixCalculation.innerHTML = `
+            <div class="grid grid-cols-2 gap-4 text-sm">
+                <div>
+                    <span class="font-medium">Models:</span> ${modelCount}
+                </div>
+                <div>
+                    <span class="font-medium">Swatch Combos:</span> ${swatchCount}
+                </div>
+                <div>
+                    <span class="font-medium">Attempts per combo:</span> ${imagesPerCombo}
+                </div>
+                <div>
+                    <span class="font-medium">Total combinations:</span> ${totalCombinations}
+                </div>
+            </div>
+            <div class="mt-2 p-2 bg-indigo-50 rounded text-center">
+                <span class="font-semibold text-indigo-800">Total Images: ${totalImages}</span>
+            </div>
+        `;
+        matrixPreview.classList.remove('hidden');
+    } else {
+        matrixPreview.classList.add('hidden');
+    }
+}
+
+// Handle form submission
+let _pendingMatrixPayload = null;
+
+async function submitMatrixPayload(payload) {
+    const response = await fetch('/api/create-batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    });
+
+    const data = await response.json();
+
+    if (!response.ok && data.limit_exceeded) {
+        _pendingMatrixPayload = payload;
+        const msgEl = document.getElementById('limit-warning-message');
+        if (msgEl) msgEl.textContent = data.error || `Your ${data.limit_type || ''} image limit has been reached.`;
+        document.getElementById('limit-warning-modal')?.classList.add('show');
+        return;
+    }
+
+    if (data.success) {
+        _pendingMatrixPayload = null;
+        alert(`Success! ${data.message || 'Batch created successfully.'}`);
+        window.location.href = '/dashboard';
+    } else {
+        showFormError(data.error || 'Failed to create batch');
+    }
+}
+
+async function handleFormSubmit(e) {
+    e.preventDefault();
+
+    if (newBatchState.models.length === 0 || newBatchState.swatchCombos.length === 0 || !newBatchState.customInstructionId) {
+        showFormError("Please fill out all required fields: Models, Swatch Combos, and Base Instructions.");
+        return;
+    }
+
+    const formData = {
+        batch_name: document.getElementById('batchName').value,
+        model_ids: newBatchState.models.map(model => model.id),
+        swatch_combo_ids: newBatchState.swatchCombos.map(combo => combo.id),
+        instruction_id: newBatchState.customInstructionId,
+        special_instructions: document.getElementById('specialInstructions').value,
+        initial_attempts: parseInt(document.getElementById('initialAttempts').value)
+    };
+
+    try {
+        await submitMatrixPayload(formData);
+    } catch (error) {
+        console.error('Error creating batch:', error);
+        showFormError('Network error: Unable to create batch');
+    }
+}
+
+// Show form error
+function showFormError(message) {
+    const errorDiv = document.getElementById('form-error');
+    errorDiv.textContent = message;
+    errorDiv.classList.remove('hidden');
+}
+
+// Open model library modal
+function openModelLibrary() {
+    newBatchState.library.selectedModelIds = newBatchState.models.map(m => m.id);
+    newBatchState.library.modelFilterTags = [];
+    renderModelLibraryGrid();
+    renderTagFilter('model');
+    document.getElementById('model-library-modal').classList.add('show');
+}
+
+// Open swatch library modal
+function openSwatchLibrary() {
+    newBatchState.library.selectedSwatchIds = newBatchState.swatchCombos.map(c => c.id);
+    newBatchState.library.swatchFilterTags = [];
+    renderSwatchLibraryGrid();
+    renderTagFilter('swatch');
+    document.getElementById('swatch-library-modal').classList.add('show');
+}
+
+// Render model library grid
+function renderModelLibraryGrid() {
+    const grid = document.getElementById('model-library-grid');
+    const filterTags = newBatchState.library.modelFilterTags;
+    
+    const filteredModels = filterTags.length > 0 ?
+        window.models.filter(m => filterTags.every(tag => m.tags.includes(tag))) :
+        window.models || [];
+    
+    grid.innerHTML = filteredModels.map(model => {
+        const isSelected = newBatchState.library.selectedModelIds.includes(model.id);
+        const needsWarning = model.width && model.height && (model.width < 500 || model.height < 500);
+        const warningHtml = needsWarning ? `
+            <div class="dimension-warning">
+                <div class="dimension-warning-tooltip">Model image dimensions (${model.width}x${model.height}px) are below the minimum required size of 500x500px. This may result in poor quality output.</div>
+                !
+            </div>
+        ` : '';
+        
+        return `
+            <div class="model-library-item cursor-pointer p-2 rounded-lg hover:bg-slate-100 ${isSelected ? 'selected-item' : ''}" data-model-id="${model.id}">
+                <div class="image-wrapper">
+                    <img src="${escapeHtml(model.file_url)}" class="w-full h-72 object-cover rounded-md mb-2">
+                    ${warningHtml}
+                </div>
+                <p class="text-xs text-center font-medium truncate">${escapeHtml(model.name)}</p>
+                <div class="text-center mt-1"><i class="fa-solid fa-check-circle text-green-500"></i></div>
+            </div>
+        `;
+    }).join('');
+    
+    // Add click handlers
+    grid.querySelectorAll('.model-library-item').forEach(item => {
+        item.addEventListener('click', () => {
+            const modelId = parseInt(item.dataset.modelId);
+            
+            // Toggle selection
+            const index = newBatchState.library.selectedModelIds.indexOf(modelId);
+            if (index > -1) {
+                newBatchState.library.selectedModelIds.splice(index, 1);
+            } else {
+                newBatchState.library.selectedModelIds.push(modelId);
+            }
+            
+            renderModelLibraryGrid();
+        });
+    });
+}
+
+// Render swatch library grid
+function renderSwatchLibraryGrid() {
+    const grid = document.getElementById('swatch-library-grid');
+    const filterTags = newBatchState.library.swatchFilterTags;
+    
+    const filteredSwatches = filterTags.length > 0 ?
+        window.swatchCombos.filter(s => filterTags.every(tag => s.tags.includes(tag))) :
+        window.swatchCombos || [];
+    
+    grid.innerHTML = filteredSwatches.map(swatch => {
+        const swatchNeedsWarning = swatch.swatch_width && swatch.swatch_height && (swatch.swatch_width < 500 || swatch.swatch_height < 500);
+        const cadNeedsWarning = swatch.cad_width && swatch.cad_height && (swatch.cad_width < 500 || swatch.cad_height < 500);
+        const swatchWarningHtml = swatchNeedsWarning ? `
+            <div class="dimension-warning">
+                <div class="dimension-warning-tooltip">Swatch image dimensions (${swatch.swatch_width}x${swatch.swatch_height}px) are below the minimum required size of 500x500px. This may result in poor quality output.</div>
+                !
+            </div>
+        ` : '';
+        const cadWarningHtml = cadNeedsWarning ? `
+            <div class="dimension-warning">
+                <div class="dimension-warning-tooltip">CAD image dimensions (${swatch.cad_width}x${swatch.cad_height}px) are below the minimum required size of 500x500px. This may result in poor quality output.</div>
+                !
+            </div>
+        ` : '';
+        
+        return `
+        <div class="swatch-library-item cursor-pointer p-2 rounded-lg hover:bg-slate-100 ${newBatchState.library.selectedSwatchIds.includes(swatch.id) ? 'selected-item' : ''}" data-swatch-id="${swatch.id}">
+            <div class="flex gap-2">
+                <div class="image-wrapper w-1/2">
+                    <img src="${escapeHtml(swatch.swatch_image_url)}" class="w-full h-40 object-cover rounded-md">
+                    ${swatchWarningHtml}
+                </div>
+                <div class="image-wrapper w-1/2">
+                    <img src="${escapeHtml(swatch.cad_image_url)}" class="w-full h-40 object-cover rounded-md">
+                    ${cadWarningHtml}
+                </div>
+            </div>
+            <div class="text-xs text-center mt-2 flex flex-wrap gap-1 justify-center">
+                ${swatch.tags.map(tag => `<span class="bg-slate-200 px-1.5 py-0.5 rounded-full">${escapeHtml(tag)}</span>`).join('')}
+            </div>
+        </div>
+    `;
+    }).join('');
+    
+    // Add click handlers
+    grid.querySelectorAll('.swatch-library-item').forEach(item => {
+        item.addEventListener('click', () => {
+            const swatchId = parseInt(item.dataset.swatchId);
+            const index = newBatchState.library.selectedSwatchIds.indexOf(swatchId);
+            if (index > -1) {
+                newBatchState.library.selectedSwatchIds.splice(index, 1);
+            } else {
+                newBatchState.library.selectedSwatchIds.push(swatchId);
+            }
+            renderSwatchLibraryGrid();
+        });
+    });
+}
+
+// Render tag filter
+function renderTagFilter(type) {
+    const selectedTagsContainer = document.getElementById(`${type}-selected-tags`);
+    const availableTagsContainer = document.getElementById(`${type}-available-tags`);
+    const input = document.getElementById(`${type}-filter-input`);
+    
+    const selectedTags = newBatchState.library[`${type}FilterTags`];
+    const allTags = window.tags ? window.tags.map(t => t.name) : [];
+    const searchTerm = input.value.trim().toLowerCase();
+    
+    const availableTags = allTags.filter(tag => 
+        !selectedTags.includes(tag) && tag.toLowerCase().includes(searchTerm)
+    );
+    
+    if (selectedTagsContainer) {
+        selectedTagsContainer.innerHTML = selectedTags.map(tag => `
+            <span class="bg-indigo-100 text-indigo-700 text-sm font-medium px-2.5 py-1 rounded-full flex items-center">
+                ${escapeHtml(tag)}
+                <button class="remove-filter-tag-btn ml-1.5 text-indigo-500 hover:text-indigo-800" data-type="${type}" data-tag="${escapeHtml(tag)}">&times;</button>
+            </span>
+        `).join('');
+    }
+    
+    if (availableTagsContainer) {
+        if (availableTags.length === 0 && searchTerm.length > 0) {
+            availableTagsContainer.innerHTML = '<div class="text-sm text-slate-500 p-2">No matching tags found</div>';
+        } else if (availableTags.length === 0 && allTags.length === 0) {
+            availableTagsContainer.innerHTML = '<div class="text-sm text-slate-500 p-2">Loading tags...</div>';
+        } else {
+            availableTagsContainer.innerHTML = availableTags.map(tag => `
+                <button class="add-filter-tag-btn bg-slate-100 text-slate-700 text-sm font-medium px-2.5 py-1 rounded-full hover:bg-slate-200" data-type="${type}" data-tag="${escapeHtml(tag)}">${escapeHtml(tag)}</button>
+            `).join('');
+        }
+    }
+    
+    // Add event listeners for tag buttons (only for newly created buttons)
+    availableTagsContainer.querySelectorAll('.add-filter-tag-btn').forEach(btn => {
+        // Remove existing listeners to prevent duplicates
+        btn.replaceWith(btn.cloneNode(true));
+    });
+    
+    availableTagsContainer.querySelectorAll('.add-filter-tag-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            const type = e.target.dataset.type;
+            const tag = e.target.dataset.tag;
+            addFilterTag(type, tag);
+        });
+    });
+    
+    selectedTagsContainer.querySelectorAll('.remove-filter-tag-btn').forEach(btn => {
+        // Remove existing listeners to prevent duplicates
+        btn.replaceWith(btn.cloneNode(true));
+    });
+    
+    selectedTagsContainer.querySelectorAll('.remove-filter-tag-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            const type = e.target.dataset.type;
+            const tag = e.target.dataset.tag;
+            removeFilterTag(type, tag);
+        });
+    });
+}
+
+// Add filter tag
+function addFilterTag(type, tagName) {
+    const filterTags = newBatchState.library[`${type}FilterTags`];
+    if (!filterTags.includes(tagName)) {
+        filterTags.push(tagName);
+    }
+    document.getElementById(`${type}-filter-input`).value = '';
+    renderTagFilter(type);
+    if (type === 'model') renderModelLibraryGrid();
+    if (type === 'swatch') renderSwatchLibraryGrid();
+}
+
+// Remove filter tag
+function removeFilterTag(type, tagName) {
+    const filterTags = newBatchState.library[`${type}FilterTags`];
+    newBatchState.library[`${type}FilterTags`] = filterTags.filter(t => t !== tagName);
+    renderTagFilter(type);
+    if (type === 'model') renderModelLibraryGrid();
+    if (type === 'swatch') renderSwatchLibraryGrid();
+}
+
+// Confirm model selection
+function confirmModelSelection() {
+    // Get all selected models
+    newBatchState.models = newBatchState.library.selectedModelIds.map(id => 
+        window.models.find(m => m.id === id)
+    ).filter(Boolean);
+    
+    updateModelPreview();
+    updateMatrixPreview();
+    document.getElementById('model-library-modal').classList.remove('show');
+}
+
+// Confirm swatch selection
+function confirmSwatchSelection() {
+    newBatchState.swatchCombos = newBatchState.library.selectedSwatchIds.map(id => 
+        window.swatchCombos.find(s => s.id === id)
+    ).filter(Boolean);
+    updateSwatchPreview();
+    updateMatrixPreview();
+    document.getElementById('swatch-library-modal').classList.remove('show');
+}
+
+// Update model preview
+function updateModelPreview() {
+    const preview = document.getElementById('selected-model-preview');
+    
+    if (newBatchState.models.length > 0) {
+        preview.innerHTML = `
+            <div class="grid grid-cols-2 gap-2">
+                ${newBatchState.models.map(model => {
+                    const needsWarning = model.width && model.height && (model.width < 500 || model.height < 500);
+                    const warningHtml = needsWarning ? `
+                        <div class="dimension-warning" style="width: 16px; height: 16px; font-size: 10px;">
+                            <div class="dimension-warning-tooltip" style="width: 200px; font-size: 11px;">Model image dimensions (${model.width}x${model.height}px) are below the minimum required size of 500x500px. This may result in poor quality output.</div>
+                            !
+                        </div>
+                    ` : '';
+                    return `
+                    <div class="p-2 bg-slate-100 rounded-lg flex items-center gap-2">
+                        <div class="image-wrapper">
+                            <img src="${escapeHtml(model.file_url)}" alt="${escapeHtml(model.name)}" class="w-12 h-12 object-cover rounded-md">
+                            ${warningHtml}
+                        </div>
+                        <span class="text-xs font-medium text-slate-700 truncate">${escapeHtml(model.name)}</span>
+                    </div>
+                `;
+                }).join('')}
+            </div>
+            <p class="text-xs text-slate-500 mt-2 text-center">${newBatchState.models.length} model(s) selected.</p>
+        `;
+    } else {
+        preview.innerHTML = '<p class="text-xs text-slate-500 text-center">No models selected.</p>';
+    }
+}
+
+// Update swatch preview
+function updateSwatchPreview() {
+    const preview = document.getElementById('selected-swatches-preview');
+    if (newBatchState.swatchCombos.length > 0) {
+        preview.innerHTML = `
+            <div class="grid grid-cols-3 gap-2">
+                ${newBatchState.swatchCombos.map(combo => {
+                    const swatchNeedsWarning = combo.swatch_width && combo.swatch_height && (combo.swatch_width < 500 || combo.swatch_height < 500);
+                    const cadNeedsWarning = combo.cad_width && combo.cad_height && (combo.cad_width < 500 || combo.cad_height < 500);
+                    const swatchWarningHtml = swatchNeedsWarning ? `
+                        <div class="dimension-warning" style="width: 14px; height: 14px; font-size: 9px;">
+                            <div class="dimension-warning-tooltip" style="width: 200px; font-size: 11px;">Swatch image dimensions (${combo.swatch_width}x${combo.swatch_height}px) are below the minimum required size of 500x500px. This may result in poor quality output.</div>
+                            !
+                        </div>
+                    ` : '';
+                    const cadWarningHtml = cadNeedsWarning ? `
+                        <div class="dimension-warning" style="width: 14px; height: 14px; font-size: 9px;">
+                            <div class="dimension-warning-tooltip" style="width: 200px; font-size: 11px;">CAD image dimensions (${combo.cad_width}x${combo.cad_height}px) are below the minimum required size of 500x500px. This may result in poor quality output.</div>
+                            !
+                        </div>
+                    ` : '';
+                    return `
+                    <div class="flex gap-1">
+                        <div class="image-wrapper">
+                            <img src="${escapeHtml(combo.swatch_image_url)}" alt="Swatch" class="w-10 h-10 object-cover rounded-md">
+                            ${swatchWarningHtml}
+                        </div>
+                        <div class="image-wrapper">
+                            <img src="${escapeHtml(combo.cad_image_url)}" alt="CAD" class="w-10 h-10 object-cover rounded-md">
+                            ${cadWarningHtml}
+                        </div>
+                    </div>
+                `;
+                }).join('')}
+            </div>
+            <p class="text-xs text-slate-500 mt-2 text-right">${newBatchState.swatchCombos.length} combo(s) selected.</p>
+        `;
+    } else {
+        preview.innerHTML = '<p class="text-xs text-slate-500 text-center">No combos selected.</p>';
+    }
+}
+
+// Handle instruction change
+function handleInstructionChange(e) {
+    newBatchState.customInstructionId = e.target.value;
+    const instruction = window.instructions ? window.instructions.find(i => i.id == e.target.value) : null;
+    if (instruction) {
+        document.getElementById('specialInstructions').value = instruction.text;
+        newBatchState.specialInstructions = instruction.text;
+    }
+}
+</script>
+{% endblock %}

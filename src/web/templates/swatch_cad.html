@@ -1,0 +1,933 @@
+{% extends "base.html" %}
+
+{% block title %}Swatch & CAD - Fabric Fusion Dashboard{% endblock %}
+
+{% block content %}
+<div class="p-6 max-w-5xl mx-auto animate-fade-in">
+    <div class="flex justify-between items-center mb-6">
+        <h2 class="text-2xl font-bold text-slate-900">Swatch & CAD Library</h2>
+        <button id="add-swatch-combo-btn" class="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white font-semibold rounded-lg shadow-md hover:bg-indigo-700 transition">
+            <i class="fa-solid fa-plus mr-1"></i>Add Combo
+        </button>
+    </div>
+    
+    <!-- Image Limits Info -->
+    <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+        <div class="flex items-start">
+            <i class="fa-solid fa-info-circle text-blue-600 mt-1 mr-3"></i>
+            <div class="flex-1">
+                <h3 class="text-sm font-semibold text-blue-900 mb-2">Image Upload Limits</h3>
+                <div class="text-sm text-blue-800 space-y-1">
+                    <p><strong>File Size:</strong> Maximum 16MB per file</p>
+                    <p><strong>Swatch Dimensions:</strong> Minimum 500×500 pixels, Maximum 3000×3000 pixels</p>
+                    <p><strong>CAD Dimensions:</strong> Minimum 500×500 pixels, Maximum 3000×3000 pixels</p>
+                    <p><strong>Formats:</strong> PNG, JPG, JPEG, WEBP</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="swatch-cad-list" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Swatch & CAD combos will be dynamically loaded here -->
+        <div class="col-span-full text-center p-8 text-slate-500">
+            <p>No swatch & CAD combos found. Add one to get started.</p>
+        </div>
+    </div>
+    
+    <!-- Pagination Controls -->
+    <div id="pagination-container" class="mt-8 flex justify-center items-center gap-2" style="display: none;">
+        <button id="prev-page" class="px-3 py-2 text-sm font-medium text-slate-500 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed">
+            <i class="fa-solid fa-chevron-left mr-1"></i>Previous
+        </button>
+        
+        <div id="page-numbers" class="flex gap-1">
+            <!-- Page numbers will be dynamically generated here -->
+        </div>
+        
+        <button id="next-page" class="px-3 py-2 text-sm font-medium text-slate-500 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed">
+            Next<i class="fa-solid fa-chevron-right ml-1"></i>
+        </button>
+        
+        <div class="ml-4 text-sm text-slate-600">
+            <span id="pagination-info">Showing 0-0 of 0</span>
+        </div>
+    </div>
+</div>
+
+<!-- Add Swatch & CAD Combo Modal -->
+<div id="add-swatch-combo-modal" class="modal">
+    <div class="modal-content">
+        <h3 class="text-xl font-bold mb-4">Add New Swatch & CAD Combo</h3>
+        <form id="add-swatch-combo-form">
+            <div class="mb-4">
+                <label class="block text-slate-700 font-medium mb-2" for="combo-name-modal">
+                    Name <span class="text-red-500">*</span>
+                </label>
+                <input type="text" id="combo-name-modal" required class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-700" placeholder="Enter combo name">
+            </div>
+            <div class="mb-4">
+                <label class="block text-slate-700 font-medium mb-2" for="swatch-upload-modal">
+                    Upload Swatch Image <span class="text-red-500">*</span>
+                </label>
+                <div class="text-xs text-slate-500 mb-2">
+                    <i class="fa-solid fa-info-circle mr-1"></i>Max 16MB, 500×500 to 3000×3000 pixels
+                </div>
+                <input type="file" id="swatch-upload-modal" accept="image/*" required class="w-full text-slate-700 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
+                <div id="swatch-preview-modal" class="mt-2 w-full h-48 border-2 border-dashed border-slate-300 rounded-lg overflow-hidden flex flex-col items-center justify-center text-slate-400 cursor-pointer transition-colors hover:border-indigo-400 hover:bg-indigo-50" 
+                     data-drop-zone="swatch">
+                    <i class="fa-solid fa-cloud-arrow-up text-4xl mb-2"></i>
+                    <span class="text-center">Drag & drop Swatch Image here<br>or click to browse</span>
+                </div>
+            </div>
+            <div class="mb-4">
+                <label class="block text-slate-700 font-medium mb-2" for="cad-upload-modal">
+                    Upload CAD Image <span class="text-red-500">*</span>
+                </label>
+                <div class="text-xs text-slate-500 mb-2">
+                    <i class="fa-solid fa-info-circle mr-1"></i>Max 16MB, 500×500 to 3000×3000 pixels
+                </div>
+                <input type="file" id="cad-upload-modal" accept="image/*" required class="w-full text-slate-700 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
+                <div id="cad-preview-modal" class="mt-2 w-full h-48 border-2 border-dashed border-slate-300 rounded-lg overflow-hidden flex flex-col items-center justify-center text-slate-400 cursor-pointer transition-colors hover:border-indigo-400 hover:bg-indigo-50" 
+                     data-drop-zone="cad">
+                    <i class="fa-solid fa-cloud-arrow-up text-4xl mb-2"></i>
+                    <span class="text-center">Drag & drop CAD Image here<br>or click to browse</span>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2">
+                <button type="button" class="px-4 py-2 bg-slate-200 text-slate-700 font-semibold rounded-lg hover:bg-slate-300 transition-colors" data-modal-close="add-swatch-combo-modal">
+                    Cancel
+                </button>
+                <button type="submit" class="px-4 py-2 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 transition-colors">
+                    Add Combo
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Swatch & CAD Combo Library Modal -->
+<div id="swatch-library-modal" class="modal library-modal">
+    <div class="modal-content">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="text-xl font-bold">Swatch & CAD Combo Library</h3>
+            <button class="text-slate-500 hover:text-slate-800 text-2xl" data-modal-close="swatch-library-modal">&times;</button>
+        </div>
+        <div class="mb-4 relative" id="swatch-tag-filter-container">
+            <div class="w-full px-3 py-1.5 border border-slate-300 rounded-lg flex items-center flex-wrap gap-1 cursor-text" data-dropdown-toggle="swatch-tag-dropdown">
+                <div id="swatch-selected-tags" class="flex flex-wrap gap-1">
+                    <!-- Selected tags pills are rendered here by JS -->
+                </div>
+                <input type="text" id="swatch-filter-input" placeholder="Search or select tags..." class="flex-grow p-1 border-0 focus:ring-0 text-sm">
+            </div>
+            <div id="swatch-tag-dropdown" class="dropdown-menu w-full mt-1 bg-white border border-slate-200 rounded-lg shadow-lg z-20">
+                <div id="swatch-available-tags" class="p-2 flex flex-wrap gap-1 max-h-40 overflow-y-auto">
+                    <!-- Available tags are rendered here by JS -->
+                </div>
+            </div>
+        </div>
+        <div id="swatch-library-grid" class="flex-1 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 p-2 bg-slate-50 rounded-lg">
+            <!-- Swatches will be dynamically inserted here -->
+        </div>
+        <div class="flex justify-end gap-2 pt-4 border-t border-slate-200">
+            <button type="button" class="px-4 py-2 bg-slate-200 text-slate-700 font-semibold rounded-lg hover:bg-slate-300 transition-colors" data-modal-close="swatch-library-modal">
+                Cancel
+            </button>
+            <button type="button" id="confirm-swatch-selection" class="px-4 py-2 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 transition-colors">
+                Confirm Selection
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Swatch & CAD management functionality
+let swatches = [];
+let tags = [];
+let currentPage = 1;
+let pagination = {
+    page: 1,
+    per_page: 8,
+    total_count: 0,
+    total_pages: 0,
+    has_prev: false,
+    has_next: false
+};
+let newSwatchCombo = {
+    swatchImage: null,
+    cadImage: null
+};
+
+// Initialize swatches data from API
+async function initializeSwatches() {
+    // Load tags from API
+    try {
+        const tagsResponse = await fetch('/api/tags');
+        const tagsData = await tagsResponse.json();
+        
+        if (tagsData.success) {
+            tags = tagsData.tags;
+        } else {
+            console.error('Failed to load tags:', tagsData.error);
+        }
+    } catch (error) {
+        console.error('Error loading tags:', error);
+    }
+    
+    // Load swatches from API with pagination
+    await loadSwatchesPage(currentPage);
+}
+
+async function loadSwatchesPage(page) {
+    try {
+        const swatchesResponse = await fetch(`/api/swatch-cad?page=${page}&per_page=8`);
+        const swatchesData = await swatchesResponse.json();
+        
+        if (swatchesData.success) {
+            swatches = swatchesData.combos.map(combo => ({
+                id: combo.id,
+                name: combo.name,
+                swUrl: combo.swatch_image_url,
+                cadUrl: combo.cad_image_url,
+                swatch_image_path: combo.swatch_image_path,
+                cad_image_path: combo.cad_image_path,
+                swatch_file_size: combo.swatch_file_size,
+                cad_file_size: combo.cad_file_size,
+                swatch_mime_type: combo.swatch_mime_type,
+                cad_mime_type: combo.cad_mime_type,
+                tags: combo.tags || [], // Tags are now included in the API response
+                swatch_width: combo.swatch_width,
+                swatch_height: combo.swatch_height,
+                cad_width: combo.cad_width,
+                cad_height: combo.cad_height
+            }));
+            
+            // Update pagination info
+            pagination = swatchesData.pagination;
+            currentPage = page;
+        } else {
+            console.error('Failed to load swatches:', swatchesData.error);
+            swatches = [];
+            pagination = {
+                page: 1,
+                per_page: 8,
+                total_count: 0,
+                total_pages: 0,
+                has_prev: false,
+                has_next: false
+            };
+        }
+    } catch (error) {
+        console.error('Error loading swatches:', error);
+        swatches = [];
+        pagination = {
+            page: 1,
+            per_page: 8,
+            total_count: 0,
+            total_pages: 0,
+            has_prev: false,
+            has_next: false
+        };
+    }
+    
+    renderSwatchCadList();
+    renderPagination();
+}
+
+function renderSwatchCadList() {
+    const container = document.getElementById('swatch-cad-list');
+    
+    if (swatches.length === 0) {
+        container.innerHTML = '<div class="col-span-full text-center p-8 text-slate-500">No swatch & CAD combos found. Add one to get started.</div>';
+        return;
+    }
+    
+    container.innerHTML = swatches.map(swatch => `
+        <div class="bg-white rounded-xl shadow-lg p-4 flex flex-col gap-4">
+            <!-- Combo name -->
+            <div class="flex items-center justify-between">
+                <input type="text" value="${escapeHtml(swatch.name)}" class="text-lg font-semibold text-slate-900 border-b border-dashed border-slate-300 focus:outline-none focus:border-indigo-500 w-full bg-transparent p-0 rename-combo-input" data-combo-id="${swatch.id}">
+            </div>
+            
+            <!-- Top row for images -->
+            <div class="flex flex-col sm:flex-row gap-4">
+                <div class="flex-1">
+                    ${(() => {
+                        const needsWarning = swatch.swatch_width && swatch.swatch_height && (swatch.swatch_width < 500 || swatch.swatch_height < 500);
+                        const warningHtml = needsWarning ? `
+                            <div class="dimension-warning">
+                                <div class="dimension-warning-tooltip">Swatch image dimensions (${swatch.swatch_width}x${swatch.swatch_height}px) are below the minimum required size of 500x500px. This may result in poor quality output.</div>
+                                !
+                            </div>
+                        ` : '';
+                        return `
+                        <div class="image-wrapper">
+                            <img src="${escapeHtml(swatch.swUrl)}" alt="Swatch" class="w-full h-72 object-cover rounded-lg shadow">
+                            ${warningHtml}
+                        </div>
+                        `;
+                    })()}
+                    <p class="text-sm font-medium text-center text-slate-700 mt-2">Swatch</p>
+                </div>
+                <div class="flex-1">
+                    ${(() => {
+                        const needsWarning = swatch.cad_width && swatch.cad_height && (swatch.cad_width < 500 || swatch.cad_height < 500);
+                        const warningHtml = needsWarning ? `
+                            <div class="dimension-warning">
+                                <div class="dimension-warning-tooltip">CAD image dimensions (${swatch.cad_width}x${swatch.cad_height}px) are below the minimum required size of 500x500px. This may result in poor quality output.</div>
+                                !
+                            </div>
+                        ` : '';
+                        return `
+                        <div class="image-wrapper">
+                            <img src="${escapeHtml(swatch.cadUrl || '/static/images/placeholder-cad.png')}" alt="CAD" class="w-full h-72 object-cover rounded-lg shadow">
+                            ${warningHtml}
+                        </div>
+                        `;
+                    })()}
+                    <p class="text-sm font-medium text-center text-slate-700 mt-2">CAD</p>
+                </div>
+            </div>
+            
+            <!-- Bottom row for tags and actions -->
+            <div class="border-t border-slate-200 pt-3">
+                <div class="flex justify-between items-center mb-2">
+                    <h3 class="font-semibold text-slate-900">Tags</h3>
+                    <button class="delete-swatch-btn text-red-500 hover:text-red-700 transition-colors" data-swatch-id="${swatch.id}">
+                        <i class="fa-solid fa-trash-alt"></i>
+                    </button>
+                </div>
+                <div class="flex flex-wrap gap-1 mb-3 min-h-[1rem]">
+                    ${swatch.tags.map(tag => `<span class="tag-badge px-2 py-1 text-xs font-semibold bg-slate-100 text-slate-700 rounded-full">${escapeHtml(tag)} <i class="fa-solid fa-times text-[10px] ml-1 cursor-pointer delete-swatch-tag-btn" data-swatch-id="${swatch.id}" data-tag-name="${escapeHtml(tag)}"></i></span>`).join('')}
+                </div>
+                <div class="relative w-full dropdown">
+                    <button class="w-full text-sm text-slate-500 hover:text-indigo-600 transition-colors text-left flex items-center justify-between dropdown-toggle">
+                        Add Tags <i class="fa-solid fa-plus-circle ml-2"></i>
+                    </button>
+                    <div class="dropdown-menu mt-2 w-full bg-white rounded-md shadow-lg py-1 ring-1 ring-black ring-opacity-5 z-10">
+                        ${tags.map(tag => `<a href="#" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 add-swatch-tag-option" data-tag-name="${escapeHtml(tag.name)}" data-swatch-id="${swatch.id}">${escapeHtml(tag.name)}</a>`).join('')}
+                    </div>
+                </div>
+            </div>
+        </div>
+    `).join('');
+}
+
+function renderPagination() {
+    const container = document.getElementById('pagination-container');
+    const prevBtn = document.getElementById('prev-page');
+    const nextBtn = document.getElementById('next-page');
+    const pageNumbers = document.getElementById('page-numbers');
+    const paginationInfo = document.getElementById('pagination-info');
+    
+    // Show/hide pagination based on total pages
+    if (pagination.total_pages <= 1) {
+        container.style.display = 'none';
+        return;
+    } else {
+        container.style.display = 'flex';
+    }
+    
+    // Update prev/next buttons
+    prevBtn.disabled = !pagination.has_prev;
+    nextBtn.disabled = !pagination.has_next;
+    
+    // Generate page numbers
+    let pageNumbersHtml = '';
+    const currentPage = pagination.page;
+    const totalPages = pagination.total_pages;
+    
+    // Show up to 5 page numbers around current page
+    let startPage = Math.max(1, currentPage - 2);
+    let endPage = Math.min(totalPages, currentPage + 2);
+    
+    // Adjust if we're near the beginning or end
+    if (endPage - startPage < 4) {
+        if (startPage === 1) {
+            endPage = Math.min(totalPages, startPage + 4);
+        } else {
+            startPage = Math.max(1, endPage - 4);
+        }
+    }
+    
+    // Add first page and ellipsis if needed
+    if (startPage > 1) {
+        pageNumbersHtml += `<button class="page-btn px-3 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50" data-page="1">1</button>`;
+        if (startPage > 2) {
+            pageNumbersHtml += `<span class="px-3 py-2 text-sm text-slate-500">...</span>`;
+        }
+    }
+    
+    // Add page numbers
+    for (let i = startPage; i <= endPage; i++) {
+        const isActive = i === currentPage;
+        pageNumbersHtml += `<button class="page-btn px-3 py-2 text-sm font-medium ${isActive ? 'text-white bg-indigo-600 border-indigo-600' : 'text-slate-700 bg-white border-slate-300 hover:bg-slate-50'} border rounded-lg" data-page="${i}">${i}</button>`;
+    }
+    
+    // Add last page and ellipsis if needed
+    if (endPage < totalPages) {
+        if (endPage < totalPages - 1) {
+            pageNumbersHtml += `<span class="px-3 py-2 text-sm text-slate-500">...</span>`;
+        }
+        pageNumbersHtml += `<button class="page-btn px-3 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50" data-page="${totalPages}">${totalPages}</button>`;
+    }
+    
+    pageNumbers.innerHTML = pageNumbersHtml;
+    
+    // Update pagination info
+    const startItem = (currentPage - 1) * pagination.per_page + 1;
+    const endItem = Math.min(currentPage * pagination.per_page, pagination.total_count);
+    paginationInfo.textContent = `Showing ${startItem}-${endItem} of ${pagination.total_count}`;
+}
+
+// Event listeners
+document.addEventListener('DOMContentLoaded', function() {
+    initializeSwatches();
+    
+    // Prevent default drag and drop behavior on the page
+    document.addEventListener('dragover', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+    });
+    
+    document.addEventListener('drop', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+    });
+    
+    // Add combo button
+    document.getElementById('add-swatch-combo-btn').addEventListener('click', function() {
+        document.getElementById('add-swatch-combo-modal').classList.add('show');
+    });
+    
+    // Modal close buttons
+    document.addEventListener('click', function(e) {
+        if (e.target.dataset.modalClose) {
+            document.getElementById(e.target.dataset.modalClose).classList.remove('show');
+        }
+    });
+    
+    // Helper function to validate image dimensions
+    function validateImageDimensions(file, minWidth = 500, minHeight = 500) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    if (img.width < minWidth || img.height < minHeight) {
+                        reject(new Error(`Image dimensions (${img.width}x${img.height}px) are below the minimum required size of ${minWidth}x${minHeight}px. Please upload a larger image.`));
+                    } else {
+                        resolve(e.target.result);
+                    }
+                };
+                img.onerror = () => {
+                    reject(new Error('Failed to load image for validation.'));
+                };
+                img.src = e.target.result;
+            };
+            reader.onerror = () => {
+                reject(new Error('Failed to read image file.'));
+            };
+            reader.readAsDataURL(file);
+        });
+    }
+    
+    // Helper function to handle file selection and preview
+    async function handleFileSelection(file, type) {
+        if (!file || !file.type.startsWith('image/')) {
+            alert('Please select a valid image file.');
+            return;
+        }
+        
+        // Validate image dimensions
+        try {
+            const imageDataUrl = await validateImageDimensions(file, 500, 500);
+            
+            const previewId = type === 'swatch' ? 'swatch-preview-modal' : 'cad-preview-modal';
+            const previewDiv = document.getElementById(previewId);
+            previewDiv.innerHTML = `<img src="${imageDataUrl}" class="w-full h-full object-contain">`;
+            previewDiv.classList.remove('border-dashed', 'border-slate-300');
+            previewDiv.classList.add('border-solid', 'border-indigo-500');
+            
+            if (type === 'swatch') {
+                newSwatchCombo.swatchImage = file;
+                const dataTransfer = new DataTransfer();
+                dataTransfer.items.add(file);
+                document.getElementById('swatch-upload-modal').files = dataTransfer.files;
+            } else {
+                newSwatchCombo.cadImage = file;
+                const dataTransfer = new DataTransfer();
+                dataTransfer.items.add(file);
+                document.getElementById('cad-upload-modal').files = dataTransfer.files;
+            }
+        } catch (error) {
+            alert(error.message);
+            // Clear the file input
+            if (type === 'swatch') {
+                document.getElementById('swatch-upload-modal').value = '';
+                newSwatchCombo.swatchImage = null;
+                const previewDiv = document.getElementById('swatch-preview-modal');
+                previewDiv.innerHTML = '<i class="fa-solid fa-cloud-arrow-up text-4xl mb-2"></i><span class="text-center">Drag & drop Swatch Image here<br>or click to browse</span>';
+                previewDiv.classList.remove('border-solid', 'border-indigo-500');
+                previewDiv.classList.add('border-dashed', 'border-slate-300');
+            } else {
+                document.getElementById('cad-upload-modal').value = '';
+                newSwatchCombo.cadImage = null;
+                const previewDiv = document.getElementById('cad-preview-modal');
+                previewDiv.innerHTML = '<i class="fa-solid fa-cloud-arrow-up text-4xl mb-2"></i><span class="text-center">Drag & drop CAD Image here<br>or click to browse</span>';
+                previewDiv.classList.remove('border-solid', 'border-indigo-500');
+                previewDiv.classList.add('border-dashed', 'border-slate-300');
+            }
+        }
+    }
+    
+    // File upload previews
+    document.getElementById('swatch-upload-modal').addEventListener('change', function(e) {
+        if (e.target.files[0]) {
+            handleFileSelection(e.target.files[0], 'swatch');
+        }
+    });
+    
+    document.getElementById('cad-upload-modal').addEventListener('change', function(e) {
+        if (e.target.files[0]) {
+            handleFileSelection(e.target.files[0], 'cad');
+        }
+    });
+    
+    // Make preview divs clickable to trigger file input
+    document.getElementById('swatch-preview-modal').addEventListener('click', function(e) {
+        if (!e.target.closest('img')) {
+            document.getElementById('swatch-upload-modal').click();
+        }
+    });
+    
+    document.getElementById('cad-preview-modal').addEventListener('click', function(e) {
+        if (!e.target.closest('img')) {
+            document.getElementById('cad-upload-modal').click();
+        }
+    });
+    
+    // Drag and drop handlers for Swatch
+    const swatchDropZone = document.getElementById('swatch-preview-modal');
+    
+    swatchDropZone.addEventListener('dragover', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        this.classList.add('border-indigo-500', 'bg-indigo-100');
+        this.classList.remove('border-slate-300');
+    });
+    
+    swatchDropZone.addEventListener('dragleave', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!this.querySelector('img')) {
+            this.classList.remove('border-indigo-500', 'bg-indigo-100');
+            this.classList.add('border-slate-300');
+        }
+    });
+    
+    swatchDropZone.addEventListener('drop', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        this.classList.remove('border-indigo-500', 'bg-indigo-100');
+        this.classList.add('border-slate-300');
+        
+        const files = e.dataTransfer.files;
+        if (files.length > 0) {
+            handleFileSelection(files[0], 'swatch');
+        }
+    });
+    
+    // Drag and drop handlers for CAD
+    const cadDropZone = document.getElementById('cad-preview-modal');
+    
+    cadDropZone.addEventListener('dragover', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        this.classList.add('border-indigo-500', 'bg-indigo-100');
+        this.classList.remove('border-slate-300');
+    });
+    
+    cadDropZone.addEventListener('dragleave', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!this.querySelector('img')) {
+            this.classList.remove('border-indigo-500', 'bg-indigo-100');
+            this.classList.add('border-slate-300');
+        }
+    });
+    
+    cadDropZone.addEventListener('drop', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        this.classList.remove('border-indigo-500', 'bg-indigo-100');
+        this.classList.add('border-slate-300');
+        
+        const files = e.dataTransfer.files;
+        if (files.length > 0) {
+            handleFileSelection(files[0], 'cad');
+        }
+    });
+    
+    // Form submission
+    document.getElementById('add-swatch-combo-form').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        // Get the name from the input field
+        const comboName = document.getElementById('combo-name-modal').value.trim();
+        if (!comboName) {
+            alert("Please enter a name for the combo.");
+            return;
+        }
+        
+        if (!newSwatchCombo.swatchImage || !newSwatchCombo.cadImage) {
+            alert("Please upload both a Swatch and a CAD image.");
+            return;
+        }
+        
+        try {
+            // Check file sizes before upload (10MB limit as example, adjust as needed)
+            const maxFileSize = 10 * 1024 * 1024; // 10MB
+            if (newSwatchCombo.swatchImage.size > maxFileSize) {
+                throw new Error(`Swatch image is too large (${(newSwatchCombo.swatchImage.size / 1024 / 1024).toFixed(2)}MB). Maximum size is ${maxFileSize / 1024 / 1024}MB.`);
+            }
+            if (newSwatchCombo.cadImage.size > maxFileSize) {
+                throw new Error(`CAD image is too large (${(newSwatchCombo.cadImage.size / 1024 / 1024).toFixed(2)}MB). Maximum size is ${maxFileSize / 1024 / 1024}MB.`);
+            }
+            
+            console.log('Uploading swatch image:', {
+                name: newSwatchCombo.swatchImage.name,
+                size: newSwatchCombo.swatchImage.size,
+                type: newSwatchCombo.swatchImage.type
+            });
+            
+            // Upload swatch image
+            const swatchFormData = new FormData();
+            swatchFormData.append('file', newSwatchCombo.swatchImage);
+            const swatchResponse = await fetch('/api/upload', {
+                method: 'POST',
+                body: swatchFormData
+            });
+            
+            console.log('Swatch upload response status:', swatchResponse.status, swatchResponse.statusText);
+            console.log('Swatch upload response headers:', Object.fromEntries(swatchResponse.headers.entries()));
+            
+            // Check if response is JSON before parsing
+            const contentType = swatchResponse.headers.get('content-type');
+            let swatchResult;
+            if (contentType && contentType.includes('application/json')) {
+                swatchResult = await swatchResponse.json();
+            } else {
+                const text = await swatchResponse.text();
+                console.error('Swatch upload non-JSON response:', text.substring(0, 500));
+                if (swatchResponse.status === 413) {
+                    throw new Error('Swatch image file is too large. Please use a smaller image file.');
+                }
+                throw new Error(`Swatch upload failed: ${swatchResponse.status} ${swatchResponse.statusText}`);
+            }
+            
+            if (!swatchResponse.ok) {
+                throw new Error(swatchResult.error || `Failed to upload swatch image: ${swatchResponse.status}`);
+            }
+            
+            console.log('Swatch upload success:', swatchResult);
+            
+            // Upload CAD image
+            console.log('Uploading CAD image:', {
+                name: newSwatchCombo.cadImage.name,
+                size: newSwatchCombo.cadImage.size,
+                type: newSwatchCombo.cadImage.type
+            });
+            
+            const cadFormData = new FormData();
+            cadFormData.append('file', newSwatchCombo.cadImage);
+            const cadResponse = await fetch('/api/upload', {
+                method: 'POST',
+                body: cadFormData
+            });
+            
+            console.log('CAD upload response status:', cadResponse.status, cadResponse.statusText);
+            console.log('CAD upload response headers:', Object.fromEntries(cadResponse.headers.entries()));
+            
+            // Check if response is JSON before parsing
+            const cadContentType = cadResponse.headers.get('content-type');
+            let cadResult;
+            if (cadContentType && cadContentType.includes('application/json')) {
+                cadResult = await cadResponse.json();
+            } else {
+                const text = await cadResponse.text();
+                console.error('CAD upload non-JSON response:', text.substring(0, 500));
+                if (cadResponse.status === 413) {
+                    throw new Error('CAD image file is too large. Please use a smaller image file.');
+                }
+                throw new Error(`CAD upload failed: ${cadResponse.status} ${cadResponse.statusText}`);
+            }
+            
+            if (!cadResponse.ok) {
+                throw new Error(cadResult.error || `Failed to upload CAD image: ${cadResponse.status}`);
+            }
+            
+            console.log('CAD upload success:', cadResult);
+            
+            // Create combo in database
+            const comboData = {
+                name: comboName,
+                swatch_image_path: swatchResult.filename,
+                swatch_image_url: swatchResult.url,
+                cad_image_path: cadResult.filename,
+                cad_image_url: cadResult.url,
+                swatch_file_size: newSwatchCombo.swatchImage.size,
+                cad_file_size: newSwatchCombo.cadImage.size,
+                swatch_mime_type: newSwatchCombo.swatchImage.type,
+                cad_mime_type: newSwatchCombo.cadImage.type
+            };
+            
+            console.log('Creating combo with data:', comboData);
+            
+            const comboResponse = await fetch('/api/swatch-cad', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(comboData)
+            });
+            
+            console.log('Combo creation response status:', comboResponse.status, comboResponse.statusText);
+            console.log('Combo creation response headers:', Object.fromEntries(comboResponse.headers.entries()));
+            
+            // Check if response is JSON before parsing
+            const comboContentType = comboResponse.headers.get('content-type');
+            let comboResult;
+            if (comboContentType && comboContentType.includes('application/json')) {
+                comboResult = await comboResponse.json();
+            } else {
+                const text = await comboResponse.text();
+                console.error('Combo creation non-JSON response:', text.substring(0, 500));
+                throw new Error(`Combo creation failed: ${comboResponse.status} ${comboResponse.statusText}. Response: ${text.substring(0, 200)}`);
+            }
+            
+            console.log('Combo creation result:', comboResult);
+            
+            if (comboResult.success) {
+                // Refresh the current page to show new combo
+                await loadSwatchesPage(currentPage);
+                
+                document.getElementById('add-swatch-combo-modal').classList.remove('show');
+                document.getElementById('add-swatch-combo-form').reset();
+                
+                // Reset swatch preview
+                const swatchPreview = document.getElementById('swatch-preview-modal');
+                swatchPreview.innerHTML = '<i class="fa-solid fa-cloud-arrow-up text-4xl mb-2"></i><span class="text-center">Drag & drop Swatch Image here<br>or click to browse</span>';
+                swatchPreview.classList.remove('border-solid', 'border-indigo-500');
+                swatchPreview.classList.add('border-dashed', 'border-slate-300');
+                
+                // Reset CAD preview
+                const cadPreview = document.getElementById('cad-preview-modal');
+                cadPreview.innerHTML = '<i class="fa-solid fa-cloud-arrow-up text-4xl mb-2"></i><span class="text-center">Drag & drop CAD Image here<br>or click to browse</span>';
+                cadPreview.classList.remove('border-solid', 'border-indigo-500');
+                cadPreview.classList.add('border-dashed', 'border-slate-300');
+                
+                newSwatchCombo.swatchImage = null;
+                newSwatchCombo.cadImage = null;
+                
+                showToast('Swatch & CAD combo added successfully!');
+            } else {
+                throw new Error(comboResult.error || 'Failed to create combo');
+            }
+        } catch (error) {
+            console.error('Error creating combo:', error);
+            console.error('Error stack:', error.stack);
+            const errorMessage = error.message || 'Unknown error occurred';
+            showToast('Error creating combo: ' + errorMessage, 'error');
+        }
+    });
+    
+    // Delete swatch
+    document.addEventListener('click', function(e) {
+        if (e.target.closest('.delete-swatch-btn')) {
+            const swatchId = parseInt(e.target.closest('.delete-swatch-btn').dataset.swatchId);
+            handleDeleteSwatch(swatchId);
+        }
+        
+        // Add tag to swatch
+        if (e.target.closest('.add-swatch-tag-option')) {
+            e.preventDefault();
+            const swatchId = parseInt(e.target.closest('.add-swatch-tag-option').dataset.swatchId);
+            const tagName = e.target.closest('.add-swatch-tag-option').dataset.tagName;
+            handleAddSwatchTag(swatchId, tagName);
+        }
+        
+        // Delete tag from swatch
+        if (e.target.closest('.delete-swatch-tag-btn')) {
+            const swatchId = parseInt(e.target.closest('.delete-swatch-tag-btn').dataset.swatchId);
+            const tagName = e.target.closest('.delete-swatch-tag-btn').dataset.tagName;
+            handleDeleteSwatchTag(swatchId, tagName);
+        }
+        
+        // Pagination event handlers
+        if (e.target.id === 'prev-page') {
+            e.preventDefault();
+            if (pagination.has_prev) {
+                loadSwatchesPage(currentPage - 1);
+            }
+        }
+        
+        if (e.target.id === 'next-page') {
+            e.preventDefault();
+            if (pagination.has_next) {
+                loadSwatchesPage(currentPage + 1);
+            }
+        }
+        
+        if (e.target.classList.contains('page-btn')) {
+            e.preventDefault();
+            const page = parseInt(e.target.dataset.page);
+            if (page !== currentPage) {
+                loadSwatchesPage(page);
+            }
+        }
+    });
+    
+    // Combo name editing with auto-save
+    document.addEventListener('input', function(e) {
+        if (e.target.classList.contains('rename-combo-input')) {
+            const comboId = parseInt(e.target.dataset.comboId);
+            const combo = swatches.find(s => s.id === comboId);
+            if (combo) {
+                combo.name = e.target.value;
+                
+                // Auto-save after 1 second of no typing
+                clearTimeout(combo.saveTimeout);
+                combo.saveTimeout = setTimeout(() => {
+                    saveCombo(comboId);
+                }, 1000);
+            }
+        }
+    });
+});
+
+async function handleDeleteSwatch(swatchId) {
+    if (confirm('Are you sure you want to delete this swatch & CAD combo?')) {
+        try {
+            const response = await fetch(`/api/swatch-cad/${swatchId}`, {
+                method: 'DELETE'
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                // Refresh the current page to reflect the deletion
+                await loadSwatchesPage(currentPage);
+                showToast('Swatch & CAD combo deleted successfully.');
+            } else {
+                showToast('Failed to delete combo: ' + result.error, 'error');
+            }
+        } catch (error) {
+            console.error('Error deleting combo:', error);
+            showToast('Error deleting combo: ' + error.message, 'error');
+        }
+    }
+}
+
+async function saveCombo(comboId) {
+    const combo = swatches.find(s => s.id === comboId);
+    if (!combo) return;
+    
+    try {
+        const response = await fetch(`/api/swatch-cad/${comboId}`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                name: combo.name
+            })
+        });
+        
+        const result = await response.json();
+        
+        if (!result.success) {
+            console.error('Failed to save combo:', result.error);
+            showToast('Failed to save combo: ' + result.error, 'error');
+        }
+    } catch (error) {
+        console.error('Error saving combo:', error);
+        showToast('Error saving combo: ' + error.message, 'error');
+    }
+}
+
+async function handleAddSwatchTag(swatchId, tagName) {
+    const swatch = swatches.find(s => s.id === swatchId);
+    if (!swatch) return;
+    
+    try {
+        // Update tags for this swatch entity
+        const response = await fetch(`/api/tags/entity/swatch/${swatchId}`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ tags: [...swatch.tags, tagName] })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            swatch.tags = data.tags.map(tag => tag.name);
+            renderSwatchCadList();
+            showToast(`Tag "${tagName}" added to swatch.`);
+        } else {
+            showToast('Failed to add tag: ' + data.error, 'error');
+        }
+    } catch (error) {
+        console.error('Error adding tag to swatch:', error);
+        showToast('Error adding tag: ' + error.message, 'error');
+    }
+}
+
+async function handleDeleteSwatchTag(swatchId, tagName) {
+    const swatch = swatches.find(s => s.id === swatchId);
+    if (!swatch) return;
+    
+    try {
+        // Update tags for this swatch entity
+        const updatedTags = swatch.tags.filter(t => t !== tagName);
+        const response = await fetch(`/api/tags/entity/swatch/${swatchId}`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ tags: updatedTags })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            swatch.tags = data.tags.map(tag => tag.name);
+            renderSwatchCadList();
+            showToast(`Tag "${tagName}" removed from swatch.`);
+        } else {
+            showToast('Failed to remove tag: ' + data.error, 'error');
+        }
+    } catch (error) {
+        console.error('Error removing tag from swatch:', error);
+        showToast('Error removing tag: ' + error.message, 'error');
+    }
+}
+
+function showToast(message, type = 'success') {
+    // Simple toast implementation with high z-index to appear above modals
+    const toast = document.createElement('div');
+    const bgColor = type === 'success' ? 'bg-green-500' : type === 'warning' ? 'bg-yellow-500' : 'bg-red-500';
+    toast.className = `fixed top-4 right-4 px-4 py-2 rounded-lg text-white shadow-lg ${bgColor}`;
+    toast.style.zIndex = '10002'; // Higher than modal (1000) and base toast (1001)
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    
+    setTimeout(() => {
+        toast.remove();
+    }, 3000);
+}
+</script>
+{% endblock %}

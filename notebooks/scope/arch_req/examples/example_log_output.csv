@@ -1,0 +1,15 @@
+batch_id,batch_nickname,batch_start_datetime,batch_finish_datetime,image_seq_num,model_image_filename,swatch_image_filename,output_image_filename,image_start_datetime,image_duration_seconds,image_success,log_message
+1,Spring Flurry,2025-07-30T08:00:00,2025-07-30T08:01:25,1,model01.jpg,swatch_blue.png,out_001.jpg,2025-07-30T08:00:00,19.8,1,
+1,Spring Flurry,2025-07-30T08:00:00,2025-07-30T08:01:25,2,model02.jpg,swatch_yellow.png,out_002.jpg,2025-07-30T08:00:20,21.2,1,slight color shift
+1,Spring Flurry,2025-07-30T08:00:00,2025-07-30T08:01:25,3,model03.jpg,swatch_pink.png,out_003.jpg,2025-07-30T08:00:43,20.5,1,
+1,Spring Flurry,2025-07-30T08:00:00,2025-07-30T08:01:25,4,model01.jpg,swatch_green.png,out_004.jpg,2025-07-30T08:01:04,18.4,1,looks good
+2,Denim Days,2025-07-30T08:15:00,2025-07-30T08:18:34,1,model02.jpg,swatch_denim.png,out_005.jpg,2025-07-30T08:15:00,32.9,1,
+2,Denim Days,2025-07-30T08:15:00,2025-07-30T08:18:34,2,model04.jpg,swatch_white.png,out_006.jpg,2025-07-30T08:15:34,33.7,0,timeout error
+2,Denim Days,2025-07-30T08:15:00,2025-07-30T08:18:34,3,model03.jpg,swatch_denim.png,out_007.jpg,2025-07-30T08:16:08,31.4,1,
+2,Denim Days,2025-07-30T08:15:00,2025-07-30T08:18:34,4,model01.jpg,swatch_red.png,out_008.jpg,2025-07-30T08:16:39,35.2,1,
+2,Denim Days,2025-07-30T08:15:00,2025-07-30T08:18:34,5,model05.jpg,swatch_white.png,out_009.jpg,2025-07-30T08:17:14,34.1,1,
+2,Denim Days,2025-07-30T08:15:00,2025-07-30T08:18:34,6,model02.jpg,swatch_red.png,out_010.jpg,2025-07-30T08:17:49,32.8,1,minor blur
+3,Autumn Ruffles,2025-07-30T09:00:00,2025-07-30T09:01:12,1,model01.jpg,swatch_orange.png,out_011.jpg,2025-07-30T09:00:00,19.2,1,
+3,Autumn Ruffles,2025-07-30T09:00:00,2025-07-30T09:01:12,2,model03.jpg,swatch_brown.png,out_012.jpg,2025-07-30T09:00:20,17.9,1,
+3,Autumn Ruffles,2025-07-30T09:00:00,2025-07-30T09:01:12,3,model02.jpg,swatch_orange.png,out_013.jpg,2025-07-30T09:00:38,17.4,1,
+3,Autumn Ruffles,2025-07-30T09:00:00,2025-07-30T09:01:12,4,model04.jpg,swatch_brown.png,out_014.jpg,2025-07-30T09:00:56,19.8,1,contrast high

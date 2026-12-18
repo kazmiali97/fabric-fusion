@@ -1,0 +1,1079 @@
+{% extends "base.html" %}
+
+{% block title %}{{ job.name }} - Review Results{% endblock %}
+
+{% block head %}
+<style>
+    .expandable-text {
+        max-height: 4.5rem !important; /* exactly 3 lines */
+        overflow: hidden !important;
+        position: relative;
+        transition: max-height 0.3s ease-out;
+        line-height: 1.5rem;
+        display: block;
+    }
+    
+    /* More specific selector for collapsed state */
+    .expandable-text:not(.expanded) {
+        max-height: 4.5rem !important;
+        overflow: hidden !important;
+    }
+    
+    .expandable-text.expanded {
+        max-height: none !important;
+        overflow: visible !important;
+    }
+    
+    /* Even more specific selector */
+    div.expandable-text:not(.expanded) {
+        max-height: 4.5rem !important;
+        overflow: hidden !important;
+    }
+    .expandable-text:not(.expanded)::after {
+        content: '';
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        height: 1.5rem;
+        background: linear-gradient(to top, rgba(248, 250, 252, 1), rgba(248, 250, 252, 0));
+        pointer-events: none;
+    }
+    .expandable-text.expanded::after {
+        display: none !important;
+    }
+    
+    /* Debug styles to make sure it's working */
+    .expandable-text p {
+        margin: 0;
+        padding: 0;
+    }
+    
+    /* Force favorite button colors */
+    .favorite-btn.text-red-500 {
+        color: #ef4444 !important;
+    }
+    .favorite-btn.text-slate-400 {
+        color: #94a3b8 !important;
+    }
+    
+    .dropdown-menu {
+        display: none;
+        position: absolute;
+        z-index: 20;
+    }
+    
+    .dropdown-menu.active {
+        display: block;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="p-6" data-batch-id="{{ job.id }}" data-status="{{ job.status }}">
+    <!-- Header -->
+    <div class="flex justify-between items-center mb-4">
+        <h2 class="text-2xl font-bold text-slate-900">{{ job.name }}</h2>
+        <a href="{{ url_for('dashboard') }}" class="px-4 py-2 bg-slate-200 text-slate-800 rounded-lg hover:bg-slate-300">
+            <i class="fa-solid fa-arrow-left mr-2"></i>Back
+        </a>
+    </div>
+    
+    <!-- Batch Details -->
+    <div class="bg-white rounded-xl shadow-lg p-6 mb-6 animate-fade-in">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="text-xl font-bold text-slate-900">Batch Details</h3>
+            <div class="flex items-center space-x-4">
+                <div id="status-badge">
+                    {% if job.status == 'pending' %}
+                        <span class="px-3 py-1 text-sm font-semibold rounded-full bg-yellow-100 text-yellow-800 flex items-center space-x-2">
+                            <i class="fa-solid fa-spinner animate-pulse"></i><span>Pending</span>
+                        </span>
+                    {% elif job.status == 'running' %}
+                        <span class="px-3 py-1 text-sm font-semibold rounded-full bg-blue-100 text-blue-800 flex items-center space-x-2">
+                            <i class="fa-solid fa-spinner animate-spin"></i><span>Running ({{ job.progress }}%)</span>
+                        </span>
+                    {% elif job.status == 'completed' %}
+                        <span class="px-3 py-1 text-sm font-semibold rounded-full bg-green-100 text-green-800 flex items-center space-x-2">
+                            <i class="fa-solid fa-check-circle"></i><span>Completed</span>
+                        </span>
+                    {% elif job.status == 'failed' %}
+                        <span class="px-3 py-1 text-sm font-semibold rounded-full bg-red-100 text-red-800 flex items-center space-x-2">
+                            <i class="fa-solid fa-exclamation-triangle"></i><span>Failed</span>
+                        </span>
+                    {% elif job.status == 'review' %}
+                        <span class="px-3 py-1 text-sm font-semibold rounded-full bg-purple-100 text-purple-800 flex items-center space-x-2">
+                            <i class="fa-solid fa-star"></i><span>Needs Review</span>
+                        </span>
+                    {% endif %}
+                </div>
+                {% if job.status == 'failed' %}
+                    <button id="retry-batch-btn" data-job-id="{{ job.id }}" class="px-4 py-2 bg-red-500 text-white font-bold rounded-lg hover:bg-red-600 transition-colors">
+                        <i class="fa-solid fa-sync-alt mr-2"></i>Retry Batch
+                    </button>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+            <div class="bg-slate-50 rounded-lg p-4">
+                <p class="text-sm text-slate-500">Date Created</p>
+                <p class="font-medium">{{ job.created_at | to_mst }}</p>
+            </div>
+            <div class="bg-slate-50 rounded-lg p-4">
+                <p class="text-sm text-slate-500">Total Images</p>
+                <p class="font-medium" id="total-images">{{ job.generated_images|length }}</p>
+            </div>
+            <div class="bg-slate-50 rounded-lg p-4">
+                <p class="text-sm text-slate-500">
+                    {% if job.matrix_combinations and job.matrix_combinations|length > 0 %}
+                        {% set unique_models = [] %}
+                        {% for combination in job.matrix_combinations %}
+                            {% if combination.model.id not in unique_models|map(attribute='id')|list %}
+                                {% set _ = unique_models.append(combination.model) %}
+                            {% endif %}
+                        {% endfor %}
+                        Model Images ({{ unique_models|length }})
+                    {% else %}
+                        Model Image
+                    {% endif %}
+                </p>
+                {% if job.matrix_combinations and job.matrix_combinations|length > 0 %}
+                    <!-- Matrix batch - show unique models only -->
+                    <div class="grid grid-cols-2 gap-2 mt-2">
+                        {% set unique_models = [] %}
+                        {% for combination in job.matrix_combinations %}
+                            {% if combination.model.id not in unique_models|map(attribute='id')|list %}
+                                {% set _ = unique_models.append(combination.model) %}
+                                <div class="text-center">
+                                    <div class="image-wrapper inline-block">
+                                        <img src="{{ combination.model.file_url }}" alt="Model: {{ combination.model.name }}" 
+                                             class="w-20 h-20 rounded-lg object-cover cursor-pointer lightbox-trigger mx-auto" 
+                                             data-check-dimensions="true" data-image-type="model">
+                                        <div class="dimension-warning" style="display: none;">
+                                            <div class="dimension-warning-tooltip">Model image dimensions are below the minimum required size of 500x500px. This may result in poor quality output.</div>
+                                            !
+                                        </div>
+                                    </div>
+                                    <p class="text-xs text-slate-600 mt-1 truncate">{{ combination.model.name }}</p>
+                                </div>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                {% elif job.model and job.model.url %}
+                    <!-- Single model batch -->
+                    <div class="image-wrapper inline-block">
+                        <img src="{{ job.model.url }}" alt="Model: {{ job.model.name }}" 
+                             class="w-16 h-16 rounded-lg mt-2 object-cover cursor-pointer lightbox-trigger"
+                             data-check-dimensions="true" data-image-type="model">
+                        <div class="dimension-warning" style="display: none;">
+                            <div class="dimension-warning-tooltip">Model image dimensions are below the minimum required size of 500x500px. This may result in poor quality output.</div>
+                            !
+                        </div>
+                    </div>
+                {% else %}
+                    <div class="w-16 h-16 rounded-lg mt-2 bg-slate-200 flex items-center justify-center">
+                        <span class="text-slate-500 text-xs">No Model</span>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+
+        <!-- Swatch & CAD Combos Section -->
+        {% if job.matrix_combinations and job.matrix_combinations|length > 0 %}
+        <!-- Matrix batch - show unique combos only -->
+        <div class="mb-6">
+            {% set unique_combos = [] %}
+            {% for combination in job.matrix_combinations %}
+                {% if combination.swatch_combo.id not in unique_combos|map(attribute='id')|list %}
+                    {% set _ = unique_combos.append(combination.swatch_combo) %}
+                {% endif %}
+            {% endfor %}
+            <h4 class="text-lg font-semibold text-slate-800 mb-2">
+                Swatch & CAD Combos ({{ unique_combos|length }})
+                <button id="clear-combo-filter" class="ml-2 text-xs text-indigo-600 hover:text-indigo-800 font-normal" style="display: none;">
+                    <i class="fa-solid fa-times mr-1"></i>Clear Filter
+                </button>
+            </h4>
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 p-4 bg-slate-50 rounded-lg">
+                {% for combo in unique_combos %}
+                <div class="bg-white p-2 rounded-lg shadow-sm combo-filter-card cursor-pointer hover:shadow-md transition-shadow" 
+                     data-combo-id="{{ combo.id }}" 
+                     data-combo-name="{{ combo.name or 'SwatchCAD' }}"
+                     title="Click to filter images for this combo">
+                    <div class="flex gap-2">
+                        <div class="image-wrapper w-1/2">
+                            <img src="{{ combo.swatch_image_url }}" alt="Swatch" class="w-full h-40 object-cover rounded-md"
+                                 data-check-dimensions="true" data-image-type="swatch">
+                            <div class="dimension-warning" style="display: none;">
+                                <div class="dimension-warning-tooltip">Swatch image dimensions are below the minimum required size of 500x500px. This may result in poor quality output.</div>
+                                !
+                            </div>
+                        </div>
+                        <div class="image-wrapper w-1/2">
+                            <img src="{{ combo.cad_image_url }}" alt="CAD Design" class="w-full h-40 object-cover rounded-md"
+                                 data-check-dimensions="true" data-image-type="cad">
+                            <div class="dimension-warning" style="display: none;">
+                                <div class="dimension-warning-tooltip">CAD image dimensions are below the minimum required size of 500x500px. This may result in poor quality output.</div>
+                                !
+                            </div>
+                        </div>
+                    </div>
+                    <p class="text-sm font-medium text-slate-700 mt-2 text-center">{{ combo.name or 'SwatchCAD' }}</p>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% elif job.swatch or job.cad_design %}
+        <!-- Single combo batch -->
+        <div class="mb-6">
+            <h4 class="text-lg font-semibold text-slate-800 mb-2">Swatch & CAD Combos (1)</h4>
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 p-4 bg-slate-50 rounded-lg">
+                <div class="bg-white p-2 rounded-lg shadow-sm">
+                    <div class="flex gap-2">
+                        {% if job.swatch %}
+                        <div class="image-wrapper w-1/2">
+                            <img src="{{ job.swatch.url }}" alt="Swatch" class="w-full h-40 object-cover rounded-md"
+                                 data-check-dimensions="true" data-image-type="swatch">
+                            <div class="dimension-warning" style="display: none;">
+                                <div class="dimension-warning-tooltip">Swatch image dimensions are below the minimum required size of 500x500px. This may result in poor quality output.</div>
+                                !
+                            </div>
+                        </div>
+                        {% else %}
+                        <div class="w-1/2 h-40 bg-slate-200 rounded-md flex items-center justify-center">
+                            <span class="text-slate-500 text-sm">No Swatch</span>
+                        </div>
+                        {% endif %}
+                        {% if job.cad_design %}
+                        <div class="image-wrapper w-1/2">
+                            <img src="{{ job.cad_design.url }}" alt="CAD" class="w-full h-40 object-cover rounded-md"
+                                 data-check-dimensions="true" data-image-type="cad">
+                            <div class="dimension-warning" style="display: none;">
+                                <div class="dimension-warning-tooltip">CAD image dimensions are below the minimum required size of 500x500px. This may result in poor quality output.</div>
+                                !
+                            </div>
+                        </div>
+                        {% else %}
+                        <div class="w-1/2 h-40 bg-slate-200 rounded-md flex items-center justify-center">
+                            <span class="text-slate-500 text-sm">No CAD</span>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Instructions Section -->
+        <div>
+            <h4 class="text-lg font-semibold text-slate-800 mb-2">Instructions</h4>
+            <div class="p-4 bg-slate-50 rounded-lg space-y-3">
+                {% if job.instructions %}
+                <div>
+                    <p class="font-semibold text-slate-700">Base Instruction</p>
+                    <p class="text-slate-600">{{ base_instruction.title }}</p>
+                </div>
+                    {% set instructions_text = job.instructions %}
+                    {% if "Additional instructions:" in instructions_text %}
+                        {% set additional_instructions = instructions_text.split("Additional instructions:")[1].strip() %}
+                        {% if additional_instructions %}
+                            <div>
+                                <p class="font-semibold text-slate-700">Instructional Prompt</p>
+                                <div class="expandable-text" id="prompt-text-{{ job.id }}">
+                                    <p class="text-slate-600 whitespace-pre-wrap">{{ additional_instructions }}</p>
+                                </div>
+                                <button class="text-sm text-indigo-600 hover:text-indigo-800 font-medium mt-1 expand-prompt-btn" data-job-id="{{ job.id }}">
+                                    Click to Expand
+                                </button>
+                            </div>
+                        {% else %}
+                            <p class="text-slate-500">No additional instructions were provided for this batch.</p>
+                        {% endif %}
+                    {% else %}
+                        <div>
+                            <p class="font-semibold text-slate-700">Instructional Prompt</p>
+                            <div class="expandable-text" id="prompt-text-{{ job.id }}">
+                                <p class="text-slate-600 whitespace-pre-wrap">{{ job.instructions }}</p>
+                            </div>
+                            <button class="text-sm text-indigo-600 hover:text-indigo-800 font-medium mt-1 expand-prompt-btn" data-job-id="{{ job.id }}">
+                                Click to Expand
+                            </button>
+                        </div>
+                    {% endif %}
+                {% else %}
+                    <p class="text-slate-500">No instructions were provided for this batch.</p>
+                {% endif %}
+            </div>
+        </div>
+        
+        {% if job.error_message %}
+        <div class="mt-4 p-4 bg-red-50 border border-red-200 rounded-lg">
+            <p class="text-sm text-red-600"><strong>Error:</strong> {{ job.error_message }}</p>
+        </div>
+        {% endif %}
+    </div>
+    
+    <!-- Generated Images -->
+    <div class="flex justify-between items-center mb-4">
+        <div>
+            <h3 class="text-xl font-bold text-slate-900">Generated Images</h3>
+            <p class="text-sm text-slate-500 mt-1">{{ job.generated_images|length }} image{{ 's' if job.generated_images|length != 1 else '' }} generated</p>
+        </div>
+        <div class="flex space-x-2">
+            <div class="relative dropdown">
+                <button class="px-4 py-2 bg-slate-200 text-slate-800 font-bold rounded-lg hover:bg-slate-300 transition-colors dropdown-toggle">
+                    <i class="fa-solid fa-download mr-2"></i>Download <i class="fa-solid fa-caret-down ml-2"></i>
+                </button>
+                <div class="dropdown-menu absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 ring-1 ring-black ring-opacity-5">
+                    <a href="#" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-100" id="download-favorites-btn">Download Favorites</a>
+                    <a href="#" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-100" id="download-all-btn">Download All</a>
+                </div>
+            </div>
+            {% if job.status == 'completed' %}
+            <div class="relative dropdown">
+                <button class="px-4 py-2 bg-indigo-600 text-white font-bold rounded-lg hover:bg-indigo-700 transition-colors dropdown-toggle" id="generate-more-btn">
+                    <i class="fa-solid fa-plus mr-2"></i>Generate More <i class="fa-solid fa-caret-down ml-2"></i>
+                </button>
+                <div class="dropdown-menu absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 ring-1 ring-black ring-opacity-5">
+                    <a href="#" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 generate-more-option" data-count="1">1 more image</a>
+                    <a href="#" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 generate-more-option" data-count="2">2 more images</a>
+                    <a href="#" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 generate-more-option" data-count="3">3 more images</a>
+                    <a href="#" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 generate-more-option" data-count="4">4 more images</a>
+                    <a href="#" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 generate-more-option" data-count="5">5 more images</a>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    
+    <!-- Quality Statistics -->
+    {% if job.generated_images and job.status == 'completed' %}
+        {% set scored_count = 0 %}
+        {% set low_quality_count = 0 %}
+        
+        {% for image in job.generated_images %}
+            {% if image.get('critique_score') is not none %}
+                {% set scored_count = scored_count + 1 %}
+                {% if image.get('critique_score') < 6 %}
+                    {% set low_quality_count = low_quality_count + 1 %}
+                {% endif %}
+            {% endif %}
+        {% endfor %}
+        
+        {% if scored_count > 0 %}
+            <div class="bg-white rounded-xl shadow-lg p-6 mb-6 animate-fade-in">
+                <h4 class="text-lg font-semibold text-slate-900 mb-4">Quality Analysis</h4>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-slate-50 rounded-lg p-4 text-center">
+                        <p class="text-sm text-slate-500">Total Scored</p>
+                        <p class="text-2xl font-bold text-slate-900">{{ scored_count }}</p>
+                    </div>
+                    <div class="bg-slate-50 rounded-lg p-4 text-center">
+                        <p class="text-sm text-slate-500">Low Quality</p>
+                        <p class="text-2xl font-bold text-red-600">{{ low_quality_count }}</p>
+                        <p class="text-xs text-slate-500">Score < 6</p>
+                    </div>
+                    <div class="bg-slate-50 rounded-lg p-4 text-center">
+                        <p class="text-sm text-slate-500">Good Quality</p>
+                        <p class="text-2xl font-bold text-green-600">{{ scored_count - low_quality_count }}</p>
+                        <p class="text-xs text-slate-500">Score ≥ 6</p>
+                    </div>
+                </div>
+                
+                {% if low_quality_count > 0 %}
+                    <div class="mt-4 p-4 bg-red-50 border border-red-200 rounded-lg">
+                        <div class="flex items-center">
+                            <i class="fa-solid fa-exclamation-triangle text-red-500 mr-2"></i>
+                            <p class="text-sm text-red-700">
+                                <strong>Quality Alert:</strong> {{ low_quality_count }} image{{ 's' if low_quality_count != 1 else '' }} 
+                                {{ 'have' if low_quality_count != 1 else 'has' }} a quality score below 6 and may need review.
+                            </p>
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+        {% endif %}
+    {% endif %}
+    
+    <!-- Images Grid -->
+    <div id="images-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+        {% if job.generated_images %}
+            {# Sort images by critique_score in descending order, handling None values #}
+            {% set sorted_images = job.generated_images|sort(attribute='critique_score', reverse=true) %}
+            {% for image in sorted_images %}
+            <div class="relative bg-white rounded-lg shadow-sm group image-card" 
+                 data-image-id="{{ image.id }}"
+                 data-swatch-combo-id="{{ image.get('swatch_combo_id', '') }}">
+                <!-- New Badge for recently generated images -->
+                {% if image.generated_at and image.generated_at > job.created_at %}
+                    <div class="absolute top-2 left-2 bg-green-500 text-white text-xs px-2 py-1 rounded-full font-medium">New</div>
+                {% endif %}
+                
+                <img src="{{ image.url }}" alt="Generated Image" 
+                     class="w-full h-auto object-cover rounded-t-lg cursor-pointer lightbox-trigger">
+                
+                <!-- Critique Score Badge -->
+                {% if image.get('critique_score') is not none %}
+                    <div class="absolute top-2 right-2">
+                        {% if image.get('critique_score') < 6 %}
+                            <!-- Low score warning -->
+                            <div class="bg-red-500 text-white px-2 py-1 rounded-full text-xs font-bold flex items-center space-x-1" 
+                                 title="Low Quality Score: {{ image.get('critique_score') }}/10 - Needs Review">
+                                <i class="fa-solid fa-exclamation-triangle"></i>
+                                <span>{{ "%.1f"|format(image.get('critique_score')) }}</span>
+                            </div>
+                        {% else %}
+                            <!-- Good score -->
+                            <div class="bg-green-500 text-white px-2 py-1 rounded-full text-xs font-bold" 
+                                 title="Quality Score: {{ image.get('critique_score') }}/10">
+                                {{ "%.1f"|format(image.get('critique_score')) }}
+                            </div>
+                        {% endif %}
+                    </div>
+                {% endif %}
+                
+                <div class="p-2 flex justify-between items-center">
+                    <div class="flex items-center space-x-2">
+                        <button class="favorite-btn transition-colors {% if image.get('is_favorite', False) %}text-red-500{% else %}text-slate-400{% endif %} hover:text-red-500" 
+                                data-image-id="{{ image.id }}"
+                                data-is-favorite="{{ (image.get('is_favorite', False) | tojson) }}">
+                            <i class="fa-solid fa-heart"></i>
+                        </button>
+                        {% if image.quality_check %}
+                            <span title="Quality Check"><i class="fa-solid fa-question-circle text-red-500"></i></span>
+                        {% endif %}
+                    </div>
+                    <div class="flex space-x-2">
+                        <a href="/api/batch/{{ job.id }}/download-image/{{ image.id }}" class="text-slate-400 hover:text-indigo-600 transition-colors">
+                            <i class="fa-solid fa-download"></i>
+                        </a>
+                        <a href="{{ image.url }}" target="_blank" class="text-slate-400 hover:text-indigo-600 transition-colors">
+                            <i class="fa-solid fa-external-link-alt"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="col-span-full text-center p-8 text-slate-500">
+                <p>No generated images for this batch yet.</p>
+                {% if job.status == 'pending' or job.status == 'running' %}
+                    <p class="mt-2 text-sm">Processing is {{ job.status }}...</p>
+                {% endif %}
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+// Toast notification function
+function showToast(message, type = 'success') {
+    // Simple toast implementation with high z-index to appear above modals
+    const toast = document.createElement('div');
+    const bgColor = type === 'success' ? 'bg-green-500' : type === 'warning' ? 'bg-yellow-500' : 'bg-red-500';
+    toast.className = `fixed top-4 right-4 px-4 py-2 rounded-lg text-white shadow-lg ${bgColor} z-50`;
+    toast.style.zIndex = '10002'; // Higher than modal (1000) and base toast (1001)
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    
+    setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.3s';
+        setTimeout(() => toast.remove(), 300);
+    }, 3000);
+}
+
+// Check image dimensions and show warnings
+function checkImageDimensions() {
+    const images = document.querySelectorAll('img[data-check-dimensions="true"]');
+    images.forEach(img => {
+        if (img.complete && img.naturalWidth && img.naturalHeight) {
+            checkSingleImage(img);
+        } else {
+            img.addEventListener('load', function() {
+                checkSingleImage(this);
+            }, { once: true });
+        }
+    });
+}
+
+function checkSingleImage(img) {
+    const width = img.naturalWidth;
+    const height = img.naturalHeight;
+    const imageType = img.getAttribute('data-image-type') || 'image';
+    
+    if (width < 500 || height < 500) {
+        // Find or create wrapper
+        let wrapper = img.parentElement;
+        if (!wrapper.classList.contains('image-wrapper')) {
+            wrapper = document.createElement('div');
+            wrapper.className = 'image-wrapper';
+            img.parentNode.insertBefore(wrapper, img);
+            wrapper.appendChild(img);
+        }
+        
+        // Find or create warning
+        let warning = wrapper.querySelector('.dimension-warning');
+        if (!warning) {
+            warning = document.createElement('div');
+            warning.className = 'dimension-warning';
+            const typeName = imageType === 'model' ? 'Model' : imageType === 'swatch' ? 'Swatch' : imageType === 'cad' ? 'CAD' : 'Image';
+            warning.innerHTML = `
+                <div class="dimension-warning-tooltip">${typeName} image dimensions (${width}x${height}px) are below the minimum required size of 500x500px. This may result in poor quality output.</div>
+                !
+            `;
+            wrapper.appendChild(warning);
+        }
+        warning.style.display = 'flex';
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    checkImageDimensions();
+    // Debug: Check all expandable text elements on page load
+    const expandableElements = document.querySelectorAll('.expandable-text');
+    console.log('Found expandable text elements:', expandableElements.length);
+    expandableElements.forEach((el, index) => {
+        console.log(`Element ${index} BEFORE:`, el.className, 'max-height:', window.getComputedStyle(el).maxHeight);
+        
+        // Force initial state to be collapsed
+        el.classList.remove('expanded');
+        console.log(`Element ${index} AFTER removing expanded:`, el.className, 'max-height:', window.getComputedStyle(el).maxHeight);
+        
+        // Check all computed styles
+        const computedStyle = window.getComputedStyle(el);
+        console.log(`Element ${index} computed styles:`, {
+            maxHeight: computedStyle.maxHeight,
+            overflow: computedStyle.overflow,
+            height: computedStyle.height,
+            lineHeight: computedStyle.lineHeight
+        });
+        
+        // Force the styles via JavaScript as a last resort
+        if (computedStyle.maxHeight === 'none') {
+            console.log(`Forcing max-height for element ${index}`);
+            el.style.maxHeight = '4.5rem';
+            el.style.overflow = 'hidden';
+        }
+    });
+    
+    // Debug: Check the image data structure
+    console.log('Job data:', {{ job | tojson | safe }});
+    console.log('Generated images:', {{ job.generated_images | tojson | safe }});
+    
+    // Debug each image's favorite status
+    {% for image in job.generated_images %}
+    console.log('Image {{ loop.index0 }}: id={{ image.id }}, is_favorite={{ image.get("is_favorite", False) }}');
+    {% endfor %}
+    
+    // Add direct event listeners to favorite buttons as backup
+    const favoriteButtons = document.querySelectorAll('.favorite-btn');
+    console.log('Found favorite buttons:', favoriteButtons.length);
+    favoriteButtons.forEach((btn, index) => {
+        const imageId = btn.getAttribute('data-image-id');
+        const isFavorite = btn.getAttribute('data-is-favorite');
+        const hasRedClass = btn.classList.contains('text-red-500');
+        console.log(`Button ${index}:`, {
+            imageId: imageId,
+            isFavorite: isFavorite,
+            hasRedClass: hasRedClass,
+            classes: btn.className
+        });
+        btn.addEventListener('click', function(e) {
+            console.log('Direct click on favorite button!', e.target);
+            e.preventDefault();
+            e.stopPropagation();
+            
+            // Handle the favorite toggle logic
+            const imageId = btn.getAttribute('data-image-id');
+            const batchId = '{{ job.id }}';
+            
+            console.log('Direct handler - Image ID:', imageId, 'Batch ID:', batchId);
+            
+            // Determine new favorite state - use data attribute as source of truth
+            const currentFavoriteAttr = btn.getAttribute('data-is-favorite');
+            const isCurrentlyFavorite = currentFavoriteAttr === 'true' || btn.classList.contains('text-red-500');
+            const newFavoriteState = !isCurrentlyFavorite;
+            
+            console.log('Direct handler - Current favorite state (from attr):', currentFavoriteAttr, 'Current (from class):', isCurrentlyFavorite, 'New state:', newFavoriteState);
+            
+            // Toggle visual state immediately for better UX
+            if (newFavoriteState) {
+                btn.classList.remove('text-slate-400');
+                btn.classList.add('text-red-500');
+                btn.setAttribute('data-is-favorite', 'true');
+                console.log('Direct handler - Set to red');
+            } else {
+                btn.classList.remove('text-red-500');
+                btn.classList.add('text-slate-400');
+                btn.setAttribute('data-is-favorite', 'false');
+                console.log('Direct handler - Set to gray');
+            }
+            
+            // Make API call to persist the favorite status
+            fetch(`/api/batch/${batchId}/toggle-favorite-image/${imageId}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ is_favorite: newFavoriteState })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    console.log('Direct handler - Favorite status updated successfully:', newFavoriteState);
+                    // Update data attribute to match server state
+                    btn.setAttribute('data-is-favorite', newFavoriteState.toString());
+                } else {
+                    console.error('Direct handler - Failed to update favorite status:', data.error);
+                    // Revert visual state if API call failed
+                    if (newFavoriteState) {
+                        btn.classList.remove('text-red-500');
+                        btn.classList.add('text-slate-400');
+                        btn.setAttribute('data-is-favorite', 'false');
+                    } else {
+                        btn.classList.remove('text-slate-400');
+                        btn.classList.add('text-red-500');
+                        btn.setAttribute('data-is-favorite', 'true');
+                    }
+                }
+            })
+            .catch(error => {
+                console.error('Direct handler - Error updating favorite status:', error);
+                // Revert visual state if API call failed
+                if (newFavoriteState) {
+                    btn.classList.remove('text-red-500');
+                    btn.classList.add('text-slate-400');
+                    btn.setAttribute('data-is-favorite', 'false');
+                } else {
+                    btn.classList.remove('text-slate-400');
+                    btn.classList.add('text-red-500');
+                    btn.setAttribute('data-is-favorite', 'true');
+                }
+            });
+        });
+    });
+    
+    // Expand prompt button functionality
+    document.addEventListener('click', function(e) {
+        if (e.target.classList.contains('expand-prompt-btn')) {
+            e.preventDefault();
+            const jobId = e.target.dataset.jobId;
+            const textContainer = document.getElementById(`prompt-text-${jobId}`);
+            console.log('Expand button clicked for job:', jobId, 'Container:', textContainer);
+            
+            if (textContainer) {
+                const isExpanded = textContainer.classList.contains('expanded');
+                console.log('Currently expanded:', isExpanded);
+                
+                textContainer.classList.toggle('expanded');
+                console.log('Classes after toggle:', textContainer.className);
+                
+                // Handle inline styles based on expanded state
+                if (textContainer.classList.contains('expanded')) {
+                    // Remove inline styles to allow CSS to take over
+                    textContainer.style.maxHeight = '';
+                    textContainer.style.overflow = '';
+                    e.target.textContent = 'Click to Collapse';
+                    console.log('Text expanded - removed inline styles');
+                } else {
+                    // Force collapsed state with inline styles
+                    textContainer.style.maxHeight = '4.5rem';
+                    textContainer.style.overflow = 'hidden';
+                    e.target.textContent = 'Click to Expand';
+                    console.log('Text collapsed - set inline styles');
+                }
+                
+                console.log('Computed max-height:', window.getComputedStyle(textContainer).maxHeight);
+            } else {
+                console.error('Text container not found for job:', jobId);
+            }
+        }
+    });
+
+    // Dropdown toggle functionality
+    document.addEventListener('click', function(e) {
+        const isDropdownButton = e.target.closest('.dropdown-toggle');
+        document.querySelectorAll('.dropdown-menu').forEach(menu => {
+            const dropdown = menu.closest('.dropdown');
+            if(dropdown) {
+                if (isDropdownButton && dropdown.contains(isDropdownButton)) {
+                    menu.classList.toggle('active');
+                } else if (!dropdown.contains(e.target)) {
+                    menu.classList.remove('active');
+                }
+            }
+        });
+    });
+
+    // Favorite button functionality - using more specific event delegation
+    document.addEventListener('click', function(e) {
+        console.log('Click detected on:', e.target, 'Classes:', e.target.className);
+        
+        // Check if the clicked element is the favorite button or its child (the icon)
+        const favoriteBtn = e.target.closest('.favorite-btn');
+        if (favoriteBtn) {
+            console.log('Favorite button clicked!');
+            e.preventDefault();
+            e.stopPropagation();
+            
+            const imageId = favoriteBtn.getAttribute('data-image-id');
+            const batchId = '{{ job.id }}';
+            
+            console.log('Image ID:', imageId, 'Batch ID:', batchId);
+            
+            // Determine new favorite state - use data attribute as source of truth
+            const currentFavoriteAttr = favoriteBtn.getAttribute('data-is-favorite');
+            const isCurrentlyFavorite = currentFavoriteAttr === 'true' || favoriteBtn.classList.contains('text-red-500');
+            const newFavoriteState = !isCurrentlyFavorite;
+            
+            console.log('Current favorite state (from attr):', currentFavoriteAttr, 'Current (from class):', isCurrentlyFavorite, 'New state:', newFavoriteState);
+            
+            // Toggle visual state immediately for better UX
+            if (newFavoriteState) {
+                favoriteBtn.classList.remove('text-slate-400');
+                favoriteBtn.classList.add('text-red-500');
+                favoriteBtn.setAttribute('data-is-favorite', 'true');
+            } else {
+                favoriteBtn.classList.remove('text-red-500');
+                favoriteBtn.classList.add('text-slate-400');
+                favoriteBtn.setAttribute('data-is-favorite', 'false');
+            }
+            
+            // Make API call to persist the favorite status
+            fetch(`/api/batch/${batchId}/toggle-favorite-image/${imageId}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ is_favorite: newFavoriteState })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    console.log('Favorite status updated successfully:', newFavoriteState);
+                    // Update data attribute to match server state
+                    favoriteBtn.setAttribute('data-is-favorite', newFavoriteState.toString());
+                } else {
+                    console.error('Failed to update favorite status:', data.error);
+                    // Revert visual state if API call failed
+                    if (newFavoriteState) {
+                        favoriteBtn.classList.remove('text-red-500');
+                        favoriteBtn.classList.add('text-slate-400');
+                        favoriteBtn.setAttribute('data-is-favorite', 'false');
+                    } else {
+                        favoriteBtn.classList.remove('text-slate-400');
+                        favoriteBtn.classList.add('text-red-500');
+                        favoriteBtn.setAttribute('data-is-favorite', 'true');
+                    }
+                }
+            })
+            .catch(error => {
+                console.error('Error updating favorite status:', error);
+                // Revert visual state if API call failed
+                if (newFavoriteState) {
+                    favoriteBtn.classList.remove('text-red-500');
+                    favoriteBtn.classList.add('text-slate-400');
+                    favoriteBtn.setAttribute('data-is-favorite', 'false');
+                } else {
+                    favoriteBtn.classList.remove('text-slate-400');
+                    favoriteBtn.classList.add('text-red-500');
+                    favoriteBtn.setAttribute('data-is-favorite', 'true');
+                }
+            });
+        }
+    });
+
+    // Generate more images functionality
+    document.addEventListener('click', function(e) {
+        if (e.target.classList.contains('generate-more-option')) {
+            e.preventDefault();
+            const count = parseInt(e.target.getAttribute('data-count'), 10);
+            console.log('Generate more images:', count);
+            // Here you would typically make an API call to generate more images
+        }
+    });
+
+    // Combo filtering functionality
+    let currentFilteredComboId = null;
+    
+    document.addEventListener('click', function(e) {
+        // Handle combo filter clicks
+        const comboCard = e.target.closest('.combo-filter-card');
+        if (comboCard) {
+            e.preventDefault();
+            const comboId = comboCard.getAttribute('data-combo-id');
+            const comboName = comboCard.getAttribute('data-combo-name');
+            
+            // Toggle filter
+            if (currentFilteredComboId === comboId) {
+                // Clear filter
+                currentFilteredComboId = null;
+                comboCard.classList.remove('ring-2', 'ring-indigo-500');
+                document.getElementById('clear-combo-filter').style.display = 'none';
+                filterImagesByCombo(null);
+            } else {
+                // Apply filter
+                currentFilteredComboId = comboId;
+                // Remove active state from all cards
+                document.querySelectorAll('.combo-filter-card').forEach(card => {
+                    card.classList.remove('ring-2', 'ring-indigo-500');
+                });
+                // Add active state to clicked card
+                comboCard.classList.add('ring-2', 'ring-indigo-500');
+                document.getElementById('clear-combo-filter').style.display = 'inline';
+                filterImagesByCombo(comboId);
+            }
+        }
+        
+        // Handle clear filter button
+        if (e.target.id === 'clear-combo-filter' || e.target.closest('#clear-combo-filter')) {
+            e.preventDefault();
+            currentFilteredComboId = null;
+            document.querySelectorAll('.combo-filter-card').forEach(card => {
+                card.classList.remove('ring-2', 'ring-indigo-500');
+            });
+            document.getElementById('clear-combo-filter').style.display = 'none';
+            filterImagesByCombo(null);
+        }
+    });
+    
+    function filterImagesByCombo(comboId) {
+        const imageCards = document.querySelectorAll('.image-card');
+        let visibleCount = 0;
+        
+        imageCards.forEach(card => {
+            const imageComboId = card.getAttribute('data-swatch-combo-id');
+            if (comboId === null || imageComboId === comboId) {
+                card.style.display = '';
+                visibleCount++;
+            } else {
+                card.style.display = 'none';
+            }
+        });
+        
+        // Update total images count
+        const totalImagesEl = document.getElementById('total-images');
+        if (totalImagesEl) {
+            if (comboId === null) {
+                totalImagesEl.textContent = '{{ job.generated_images|length }}';
+            } else {
+                totalImagesEl.textContent = visibleCount;
+            }
+        }
+    }
+
+    // Download functionality with global state to prevent multiple downloads
+    let isDownloading = false;
+    
+    document.addEventListener('click', function(e) {
+        const batchId = '{{ job.id }}';
+        
+        // Early return if already downloading
+        if (isDownloading) {
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+        }
+        
+        if (e.target.id === 'download-favorites-btn' || e.target.closest('#download-favorites-btn')) {
+            e.preventDefault();
+            e.stopPropagation();
+            
+            // Check global download state
+            if (isDownloading) {
+                return;
+            }
+            
+            // Set global flag immediately
+            isDownloading = true;
+            
+            const downloadBtn = document.getElementById('download-favorites-btn');
+            
+            // Disable button and show loading state
+            downloadBtn.classList.add('downloading', 'opacity-50', 'cursor-not-allowed');
+            downloadBtn.style.pointerEvents = 'none';
+            downloadBtn.style.cursor = 'not-allowed';
+            const originalText = downloadBtn.textContent;
+            downloadBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i>Downloading...';
+            
+            // Also disable the other download button
+            const downloadAllBtn = document.getElementById('download-all-btn');
+            downloadAllBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            downloadAllBtn.style.pointerEvents = 'none';
+            downloadAllBtn.style.cursor = 'not-allowed';
+            
+            // Close dropdown
+            const dropdown = e.target.closest('.dropdown');
+            if (dropdown) {
+                dropdown.querySelector('.dropdown-menu').classList.remove('active');
+            }
+            
+            // Helper function to re-enable buttons
+            const reenableButtons = () => {
+                isDownloading = false; // Reset global flag
+                downloadBtn.classList.remove('downloading', 'opacity-50', 'cursor-not-allowed');
+                downloadBtn.style.pointerEvents = '';
+                downloadBtn.style.cursor = '';
+                downloadBtn.textContent = originalText;
+                downloadAllBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                downloadAllBtn.style.pointerEvents = '';
+                downloadAllBtn.style.cursor = '';
+            };
+            
+            // Download favorites (with combo filter if active)
+            const favoritesUrl = currentFilteredComboId 
+                ? `/api/batch/${batchId}/download-favorites?combo_id=${currentFilteredComboId}`
+                : `/api/batch/${batchId}/download-favorites`;
+            
+            // Use a timeout to ensure button is disabled before fetch starts
+            setTimeout(() => {
+                fetch(favoritesUrl)
+                    .then(response => {
+                        if (!response.ok) {
+                            return response.json().then(data => {
+                                throw new Error(data.error || 'Failed to download favorites');
+                            });
+                        }
+                        // Get filename from Content-Disposition header if available
+                        const contentDisposition = response.headers.get('Content-Disposition');
+                        let filename = `favorites-${batchId}.zip`;
+                        if (contentDisposition) {
+                            const filenameMatch = contentDisposition.match(/filename="?(.+)"?/);
+                            if (filenameMatch) {
+                                filename = filenameMatch[1];
+                            }
+                        }
+                        return response.blob().then(blob => ({ blob, filename }));
+                    })
+                    .then(({ blob, filename }) => {
+                        const url = window.URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = filename;
+                        document.body.appendChild(a);
+                        a.click();
+                        // Small delay before cleanup to ensure download starts
+                        setTimeout(() => {
+                            window.URL.revokeObjectURL(url);
+                            document.body.removeChild(a);
+                            // Re-enable buttons after download completes
+                            reenableButtons();
+                        }, 100);
+                    })
+                    .catch(error => {
+                        console.error('Error downloading favorites:', error);
+                        alert('Error downloading favorites: ' + error.message);
+                        // Re-enable buttons on error
+                        reenableButtons();
+                    });
+            }, 50); // Small delay to ensure UI updates
+            
+        } else if (e.target.id === 'download-all-btn' || e.target.closest('#download-all-btn')) {
+            e.preventDefault();
+            e.stopPropagation();
+            
+            // Check global download state
+            if (isDownloading) {
+                return;
+            }
+            
+            // Set global flag immediately
+            isDownloading = true;
+            
+            const downloadBtn = document.getElementById('download-all-btn');
+            
+            // Disable button and show loading state
+            downloadBtn.classList.add('downloading', 'opacity-50', 'cursor-not-allowed');
+            downloadBtn.style.pointerEvents = 'none';
+            downloadBtn.style.cursor = 'not-allowed';
+            const originalText = downloadBtn.textContent;
+            downloadBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i>Downloading...';
+            
+            // Also disable the other download button
+            const downloadFavoritesBtn = document.getElementById('download-favorites-btn');
+            downloadFavoritesBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            downloadFavoritesBtn.style.pointerEvents = 'none';
+            downloadFavoritesBtn.style.cursor = 'not-allowed';
+            
+            // Close dropdown
+            const dropdown = e.target.closest('.dropdown');
+            if (dropdown) {
+                dropdown.querySelector('.dropdown-menu').classList.remove('active');
+            }
+            
+            // Helper function to re-enable buttons
+            const reenableButtons = () => {
+                isDownloading = false; // Reset global flag
+                downloadBtn.classList.remove('downloading', 'opacity-50', 'cursor-not-allowed');
+                downloadBtn.style.pointerEvents = '';
+                downloadBtn.style.cursor = '';
+                downloadBtn.textContent = originalText;
+                downloadFavoritesBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                downloadFavoritesBtn.style.pointerEvents = '';
+                downloadFavoritesBtn.style.cursor = '';
+            };
+            
+            // Download all images (with combo filter if active)
+            const allUrl = currentFilteredComboId 
+                ? `/api/batch/${batchId}/download-all?combo_id=${currentFilteredComboId}`
+                : `/api/batch/${batchId}/download-all`;
+            
+            // Use a timeout to ensure button is disabled before fetch starts
+            setTimeout(() => {
+                fetch(allUrl)
+                    .then(response => {
+                        if (!response.ok) {
+                            return response.json().then(data => {
+                                throw new Error(data.error || 'Failed to download all images');
+                            });
+                        }
+                        // Get filename from Content-Disposition header if available
+                        const contentDisposition = response.headers.get('Content-Disposition');
+                        let filename = `all-images-${batchId}.zip`;
+                        if (contentDisposition) {
+                            const filenameMatch = contentDisposition.match(/filename="?(.+)"?/);
+                            if (filenameMatch) {
+                                filename = filenameMatch[1];
+                            }
+                        }
+                        return response.blob().then(blob => ({ blob, filename }));
+                    })
+                    .then(({ blob, filename }) => {
+                        const url = window.URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = filename;
+                        document.body.appendChild(a);
+                        a.click();
+                        // Small delay before cleanup to ensure download starts
+                        setTimeout(() => {
+                            window.URL.revokeObjectURL(url);
+                            document.body.removeChild(a);
+                            // Re-enable buttons after download completes
+                            reenableButtons();
+                        }, 100);
+                    })
+                    .catch(error => {
+                        console.error('Error downloading all images:', error);
+                        alert('Error downloading all images: ' + error.message);
+                        // Re-enable buttons on error
+                        reenableButtons();
+                    });
+            }, 50); // Small delay to ensure UI updates
+        }
+    });
+
+    // Retry batch functionality
+    document.addEventListener('click', function(e) {
+        if (e.target.id === 'retry-batch-btn') {
+            const jobId = e.target.getAttribute('data-job-id');
+            console.log('Retry batch:', jobId);
+            // Here you would typically make an API call to retry the batch
+        }
+    });
+});
+</script>
+{% endblock %}

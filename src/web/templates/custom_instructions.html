@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+
+{% block title %}Base Instructions - Fabric Fusion Dashboard{% endblock %}
+
+{% block content %}
+<div class="p-6 max-w-4xl mx-auto animate-fade-in">
+    <div class="flex justify-between items-center mb-6">
+        <h2 class="text-2xl font-bold text-slate-900">Base Instructions</h2>
+        <button id="add-instruction-btn" class="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white font-semibold rounded-lg shadow-md hover:bg-indigo-700 transition">
+            <i class="fa-solid fa-plus mr-1"></i>Add Instruction
+        </button>
+    </div>
+
+    <div id="instructions-list" class="space-y-4">
+        <!-- Instructions will be dynamically loaded here -->
+        <div class="text-center p-8 text-slate-500">
+            <p>No Base Instructions found. Add one to get started.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Base Instructions management functionality
+let instructions = [];
+
+// Initialize instructions data from backend API
+async function initializeInstructions() {
+    try {
+        const response = await fetch('/api/instructions');
+        const data = await response.json();
+        
+        if (data.success) {
+            instructions = data.instructions;
+            renderInstructionsList();
+        } else {
+            console.error('Failed to load instructions:', data.error);
+            showToast('Failed to load instructions: ' + data.error, 'error');
+        }
+    } catch (error) {
+        console.error('Error loading instructions:', error);
+        showToast('Error loading instructions: ' + error.message, 'error');
+    }
+}
+
+function renderInstructionsList() {
+    const container = document.getElementById('instructions-list');
+    
+    if (instructions.length === 0) {
+        container.innerHTML = '<div class="text-center p-8 text-slate-500">No Base Instructions found. Add one to get started.</div>';
+        return;
+    }
+    
+    container.innerHTML = instructions.map(inst => `
+        <div class="bg-white rounded-xl shadow-lg p-4">
+            <div class="flex justify-between items-start">
+                <div class="w-full">
+                    <p class="text-sm font-medium text-slate-500">Title</p>
+                    <input type="text" value="${escapeHtml(inst.title)}" class="w-full text-lg font-semibold text-slate-900 border-b border-dashed border-slate-300 focus:outline-none focus:border-indigo-500 bg-transparent p-0 mb-2 instruction-title-input" data-instruction-id="${inst.id}">
+                    <p class="text-sm font-medium text-slate-500 mt-2">Instruction Text</p>
+                    <textarea rows="3" class="w-full text-slate-700 border border-slate-300 rounded-md p-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 instruction-text-textarea" data-instruction-id="${inst.id}">${escapeHtml(inst.text)}</textarea>
+                </div>
+                <button class="delete-instruction-btn text-red-500 hover:text-red-700 transition-colors ml-4" data-instruction-id="${inst.id}">
+                    <i class="fa-solid fa-trash-alt"></i>
+                </button>
+            </div>
+        </div>
+    `).join('');
+}
+
+// Event listeners
+document.addEventListener('DOMContentLoaded', function() {
+    initializeInstructions();
+    
+    // Add instruction button
+    document.getElementById('add-instruction-btn').addEventListener('click', function() {
+        handleAddInstruction();
+    });
+    
+    // Title editing with auto-save
+    document.addEventListener('input', function(e) {
+        if (e.target.classList.contains('instruction-title-input')) {
+            const instId = parseInt(e.target.dataset.instructionId);
+            const instruction = instructions.find(i => i.id === instId);
+            if (instruction) {
+                instruction.title = e.target.value;
+                // Auto-save after a short delay
+                clearTimeout(instruction.titleSaveTimeout);
+                instruction.titleSaveTimeout = setTimeout(() => {
+                    saveInstruction(instId);
+                }, 1000);
+            }
+        }
+    });
+    
+    // Text editing with auto-save
+    document.addEventListener('input', function(e) {
+        if (e.target.classList.contains('instruction-text-textarea')) {
+            const instId = parseInt(e.target.dataset.instructionId);
+            const instruction = instructions.find(i => i.id === instId);
+            if (instruction) {
+                instruction.text = e.target.value;
+                // Auto-save after a short delay
+                clearTimeout(instruction.textSaveTimeout);
+                instruction.textSaveTimeout = setTimeout(() => {
+                    saveInstruction(instId);
+                }, 1000);
+            }
+        }
+    });
+    
+    // Delete instruction
+    document.addEventListener('click', function(e) {
+        if (e.target.closest('.delete-instruction-btn')) {
+            const instId = parseInt(e.target.closest('.delete-instruction-btn').dataset.instructionId);
+            handleDeleteInstruction(instId);
+        }
+    });
+});
+
+async function handleAddInstruction() {
+    try {
+        const response = await fetch('/api/instructions', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                title: 'New Instruction',
+                text: 'Enter instruction text here...'
+            })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            instructions.unshift(data.instruction);
+            renderInstructionsList();
+            showToast('New instruction added. You can edit the title and text.');
+        } else {
+            showToast('Failed to add instruction: ' + data.error, 'error');
+        }
+    } catch (error) {
+        console.error('Error adding instruction:', error);
+        showToast('Error adding instruction: ' + error.message, 'error');
+    }
+}
+
+async function handleDeleteInstruction(instId) {
+    if (confirm('Are you sure you want to delete this custom instruction?')) {
+        try {
+            const response = await fetch(`/api/instructions/${instId}`, {
+                method: 'DELETE'
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                instructions = instructions.filter(i => i.id !== instId);
+                renderInstructionsList();
+                showToast('Instruction deleted successfully.');
+            } else {
+                showToast('Failed to delete instruction: ' + data.error, 'error');
+            }
+        } catch (error) {
+            console.error('Error deleting instruction:', error);
+            showToast('Error deleting instruction: ' + error.message, 'error');
+        }
+    }
+}
+
+async function saveInstruction(instructionId) {
+    const instruction = instructions.find(i => i.id === instructionId);
+    if (!instruction) return;
+    
+    try {
+        const response = await fetch(`/api/instructions/${instructionId}`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                title: instruction.title,
+                text: instruction.text
+            })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            // Update the instruction with the server response
+            const updatedInstruction = data.instruction;
+            const index = instructions.findIndex(i => i.id === instructionId);
+            if (index !== -1) {
+                instructions[index] = updatedInstruction;
+            }
+        } else {
+            console.error('Failed to save instruction:', data.error);
+            showToast('Failed to save instruction: ' + data.error, 'error');
+        }
+    } catch (error) {
+        console.error('Error saving instruction:', error);
+        showToast('Error saving instruction: ' + error.message, 'error');
+    }
+}
+
+function showToast(message, type = 'success') {
+    // Simple toast implementation
+    const toast = document.createElement('div');
+    toast.className = `fixed top-4 right-4 px-4 py-2 rounded-lg text-white z-50 ${type === 'success' ? 'bg-green-500' : 'bg-red-500'}`;
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    
+    setTimeout(() => {
+        toast.remove();
+    }, 3000);
+}
+</script>
+{% endblock %}

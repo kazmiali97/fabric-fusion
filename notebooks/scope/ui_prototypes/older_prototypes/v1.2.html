@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fabric Fusion Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .animate-fade-in { animation: fadeIn 0.5s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-pulse { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+        .animate-spin { animation: spin 1s linear infinite; }\
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        /* Custom scrollbar for main content */
+        .main-content-scroll::-webkit-scrollbar {
+            width: 8px;
+        }
+        .main-content-scroll::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        .main-content-scroll::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 10px;
+        }
+        .main-content-scroll::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-900 flex h-screen">
+
+    <!-- Conditional rendering of sidebar and main content -->
+    <div id="main-layout" class="flex flex-1">
+        <!-- Sidebar (conditionally hidden/shown by JS) -->
+        <aside id="sidebar" class="w-64 bg-white border-r border-gray-200 p-4 flex flex-col shadow-lg hidden">
+            <!-- Logo/App Name -->
+            <div class="flex items-center gap-2 mb-8 px-2">
+                <span class="text-2xl font-bold text-gray-800">FabricFusion</span>
+            </div>
+
+            <!-- Primary Navigation -->
+            <nav class="flex-grow">
+                <ul class="space-y-2">
+                    <li>
+                        <a href="#" data-action="navigate" data-page="dashboard" class="flex items-center gap-3 p-3 rounded-lg text-gray-700 hover:bg-gray-100 hover:text-gray-900 transition-colors" id="nav-dashboard">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+                            <span>Dashboard</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="#" data-action="navigate" data-page="newBatch" class="flex items-center gap-3 p-3 rounded-lg text-gray-700 hover:bg-gray-100 hover:text-gray-900 transition-colors" id="nav-newBatch">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                            <span>Create New Batch</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="#" data-action="navigate" data-page="gallery" class="flex items-center gap-3 p-3 rounded-lg text-gray-700 hover:bg-gray-100 hover:text-gray-900 transition-colors" id="nav-gallery">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><path d="M22 17H2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/><circle cx="7" cy="9" r="2"/></svg>
+                            <span>Gallery</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="#" data-action="navigate" data-page="favorites" class="flex items-center gap-3 p-3 rounded-lg text-gray-700 hover:bg-gray-100 hover:text-gray-900 transition-colors" id="nav-favorites">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 text-red-500"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+                            <span>Favorites</span>
+                        </a>
+                    </li>
+                </ul>
+
+                <!-- Batch Names Section -->
+                <div class="mt-8">
+                    <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider px-2 mb-2">My Batches</h3>
+                    <ul class="space-y-1" id="batch-nav-list">
+                        <!-- Batch links will be rendered here by JavaScript -->
+                    </ul>
+                </div>
+
+                <!-- Settings Section -->
+                <div class="mt-8">
+                    <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider px-2 mb-2">Settings</h3>
+                    <ul class="space-y-1">
+                        <li>
+                            <a href="#" data-action="navigate" data-page="batchJobHistory" class="flex items-center gap-3 p-3 rounded-lg text-gray-700 hover:bg-gray-100 hover:text-gray-900 transition-colors" id="nav-batchJobHistory">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                                <span>Batch Job History</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="#" data-action="navigate" data-page="userManagement" class="flex items-center gap-3 p-3 rounded-lg text-gray-700 hover:bg-gray-100 hover:text-gray-900 transition-colors" id="nav-userManagement">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                                <span>User Management</span>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </nav>
+
+            <!-- Logout -->
+            <div class="mt-auto">
+                <a href="#" data-action="logout" class="flex items-center gap-3 p-3 rounded-lg text-gray-700 hover:bg-gray-100 hover:text-gray-900 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+                    <span>Logout</span>
+                </a>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 main-content-scroll">
+            <div id="app">
+                <!-- App content will be rendered here by JavaScript -->
+            </div>
+        </main>
+    </div>
+
+    <!-- Custom Modal for Alerts -->
+    <div id="custom-modal" class="fixed inset-0 bg-gray-600 bg-opacity-75 flex items-center justify-center z-50 hidden">
+        <div class="bg-white p-6 rounded-lg shadow-xl max-w-sm w-full mx-4">
+            <h3 id="modal-title" class="text-lg font-semibold text-gray-800 mb-4"></h3>
+            <p id="modal-message" class="text-gray-600 mb-6"></p>
+            <div class="flex justify-end">
+                <button id="modal-close-button" class="px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 transition">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- User Edit Modal -->
+    <div id="user-edit-modal" class="fixed inset-0 bg-gray-600 bg-opacity-75 flex items-center justify-center z-50 hidden">
+        <div class="bg-white p-6 rounded-lg shadow-xl max-w-md w-full mx-4">
+            <h3 class="text-lg font-semibold text-gray-800 mb-4">Edit User</h3>
+            <form id="edit-user-form" class="space-y-4">
+                <div>
+                    <label for="edit-user-email" class="block text-sm font-medium text-gray-700">Email:</label>
+                    <input type="email" id="edit-user-email" class="mt-1 block w-full p-2 border border-gray-300 rounded-md bg-gray-100 cursor-not-allowed" readonly>
+                </div>
+                <div>
+                    <label for="edit-user-role" class="block text-sm font-medium text-gray-700">Role:</label>
+                    <select id="edit-user-role" class="mt-1 block w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500">
+                        <option value="Admin">Admin</option>
+                        <option value="User">User</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="edit-user-status" class="block text-sm font-medium text-gray-700">Status:</label>
+                    <select id="edit-user-status" class="mt-1 block w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500">
+                        <option value="Active">Active</option>
+                        <option value="Inactive">Inactive</option>
+                    </select>
+                </div>
+                <div class="flex justify-end gap-3">
+                    <button type="button" data-action="cancel-edit-user" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 transition">Cancel</button>
+                    <button type="submit" data-action="save-user-changes" class="px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 transition">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // --- Icon SVGs (replaces lucide-react) ---
+        const icons = {
+            upload: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>`,
+            file: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>`,
+            image: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>`,
+            heart: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>`,
+            download: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>`,
+            arrowLeft: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>`,
+            x: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`,
+            loader2: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>`,
+            checkCircle: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>`,
+            clock: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`,
+            plus: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>`,
+            alertTriangle: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
+            // New icons for sidebar
+            'layout-dashboard': `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>`,
+            'log-out': `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>`,
+            'gallery': `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 17H2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/><circle cx="7" cy="9" r="2"/></svg>`,
+            'monitor': `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`,
+            'users': `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
+            'external-link': `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-external-link"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>`,
+            'history': `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v6l3 3"/><path d="M12 19.5a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15Z"/></svg>`,
+            'edit': `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`
+        };
+        
+        const getIcon = (name, size = 20, extraClasses = '') => {
+            const svg = icons[name] || '';
+            // Adjust size to fit Tailwind's w-X/h-X classes (e.g., 20px -> w-5)
+            const tailwindSize = size / 4; 
+            return svg.replace('width="24"', `width="${size}"`)
+                      .replace('height="24"', `height="${size}"`)
+                      .replace('<svg', `<svg class="w-${tailwindSize} h-${tailwindSize} ${extraClasses}"`);
+        };
+
+        // --- Application State ---
+        let state = {
+            isLoggedIn: false, // New state for login status
+            currentPage: 'login', // Start on the login page
+            activeBatchId: null,
+            dashboardSortOrder: 'newest', // New state for dashboard sorting
+            newBatch: {
+                modelImage: null,
+                swatchImages: [],
+                batchName: '',
+                initialAttempts: 4
+            },
+            batches: [
+              { id: 2, name: 'Autumn Breeze Polos', status: 'Processing', imageCount: 0, createdAt: new Date('2025-07-10T15:23:00'), modelImage: 'https://placehold.co/800x1200/e2e8f0/4a5568?text=Model+2', swatchImages: ['https://placehold.co/400x400/f59e0b/ffffff?text=Pattern+B'], swatchFilename: 'autumn_leaves_pattern.png', generatedImages: [], favorites: [] },
+              { id: 3, name: 'Coastal Series', status: 'Completed', imageCount: 5, createdAt: new Date('2025-07-10T11:45:00'), modelImage: 'https://placehold.co/800x1200/e2e8f0/4a5568?text=Model+3', swatchImages: ['https://placehold.co/400x400/3b82f6/ffffff?text=Pattern+C'], swatchFilename: 'ocean_wave_swatch_v2.jpg', generatedImages: ['https://placehold.co/800x1200/bfdbfe/3b82f6?text=Result+1C', 'https://placehold.co/800x1200/93c5fd/2563eb?text=Result+2C', 'https://placehold.co/800x1200/60a5fa/1d4ed8?text=Result+3C', 'https://placehold.co/800x1200/3b82f6/1e40af?text=Result+4C', 'https://placehold.co/800x1200/2563eb/1e3a8a?text=Result+5C'], favorites: ['https://placehold.co/800x1200/93c5fd/2563eb?text=Result+2C', 'https://placehold.co/800x1200/3b82f6/1e40af?text=Result+4C'] },
+              { id: 1, name: 'Summer Splash Collection', status: 'Completed', imageCount: 5, createdAt: new Date('2025-07-09T16:02:00'), modelImage: 'https://placehold.co/800x1200/e2e8f0/4a5568?text=Model+1', swatchImages: ['https://placehold.co/400x400/38a169/ffffff?text=Pattern+A'], swatchFilename: 'radical_red721.jpg', generatedImages: ['https://placehold.co/800x1200/d1fae5/10b981?text=Result+1A', 'https://placehold.co/800x1200/a7f3d0/059669?text=Result+2A', 'https://placehold.co/800x1200/6ee7b7/047857?text=Result+3A', 'https://placehold.co/800x1200/34d399/065f46?text=Result+4A', 'https://placehold.co/800x1200/10b981/064e3b?text=Result+5A'], favorites: ['https://placehold.co/800x1200/d1fae5/10b981?text=Result+1A', 'https://placehold.co/800x1200/6ee7b7/047857?text=Result+3A', 'https://placehold.co/800x1200/10b981/064e3b?text=Result+5A'] },
+              // New mock batch with partial errors
+              { id: 4, name: 'Winter Warmth Test', status: 'Failed', imageCount: 6, createdAt: new Date('2025-07-29T10:00:00'), modelImage: 'https://placehold.co/800x1200/e0e7ff/3f51b5?text=Model+Winter', swatchImages: ['https://placehold.co/400x400/673ab7/ffffff?text=Pattern+D'], swatchFilename: 'cozy_knit_pattern.png', generatedImages: [
+                'https://placehold.co/800x1200/c5cae9/3f51b5?text=Result+1D',
+                'https://placehold.co/800x1200/9fa8da/303f9f?text=Result+2D',
+                'ERROR_GENERATING', // Simulate a failed image
+                'https://placehold.co/800x1200/7986cb/283593?text=Result+4D',
+                'ERROR_GENERATING', // Simulate another failed image
+                'https://placehold.co/800x1200/5c6bc0/1a237e?text=Result+6D'
+              ], favorites: [] }
+            ],
+            users: [ // Mock user data
+                { id: 101, email: 'admin@example.com', role: 'Admin', status: 'Active' },
+                { id: 102, email: 'user1@example.com', role: 'User', status: 'Active' },
+                { id: 103, email: 'user2@example.com', role: 'User', status: 'Inactive' },
+                { id: 104, email: 'manager@example.com', role: 'Admin', status: 'Active' },
+            ],
+            editingUserId: null // To keep track of which user is being edited
+        };
+
+        const app = document.getElementById('app');
+        const sidebar = document.getElementById('sidebar');
+        const mainLayout = document.getElementById('main-layout');
+        const customModal = document.getElementById('custom-modal');
+        const modalTitle = document.getElementById('modal-title');
+        const modalMessage = document.getElementById('modal-message');
+        const modalCloseButton = document.getElementById('modal-close-button');
+        const userEditModal = document.getElementById('user-edit-modal');
+        const editUserEmailInput = document.getElementById('edit-user-email');
+        const editUserRoleSelect = document.getElementById('edit-user-role');
+        const editUserStatusSelect = document.getElementById('edit-user-status');
+
+
+        // --- Modal Functions ---
+        function showModal(title, message) {
+            modalTitle.textContent = title;
+            modalMessage.textContent = message;
+            customModal.classList.remove('hidden');
+        }
+
+        function hideModal() {
+            customModal.classList.add('hidden');
+        }
+
+        function showUserEditModal(userId) {
+            const user = state.users.find(u => u.id === userId);
+            if (!user) {
+                showModal("Error", "User not found.");
+                return;
+            }
+            state.editingUserId = userId;
+            editUserEmailInput.value = user.email;
+            editUserRoleSelect.value = user.role;
+            editUserStatusSelect.value = user.status;
+            userEditModal.classList.remove('hidden');
+        }
+
+        function hideUserEditModal() {
+            state.editingUserId = null;
+            userEditModal.classList.add('hidden');
+        }
+
+        // --- Render Functions (generate HTML strings) ---
+        
+        function renderLogin() {
+            return `
+                <div class="flex items-center justify-center min-h-screen w-full animate-fade-in">
+                    <div class="bg-white p-8 rounded-xl shadow-lg w-full max-w-md border border-gray-200 text-center">
+                        <h1 class="text-3xl font-bold text-gray-800 mb-4">Welcome to FabricFusion</h1>
+                        <p class="text-gray-600 mb-6">Enter your email to receive a magic login link.</p>
+                        <form id="login-form" class="space-y-4">
+                            <div>
+                                <label for="email" class="sr-only">Email Address</label>
+                                <input type="email" id="email" placeholder="your.email@example.com" required 
+                                       class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 transition">
+                            </div>
+                            <button type="submit" class="w-full px-6 py-3 font-semibold rounded-lg shadow-md focus:outline-none focus:ring-2 focus:ring-offset-2 transition-transform transform hover:scale-105 active:scale-95 flex items-center justify-center gap-2 bg-green-500 hover:bg-green-600 text-white focus:ring-green-500">
+                                Send Login Link
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderDashboard() {
+            // Apply sorting to batches before rendering
+            const sortedBatches = [...state.batches].sort((a, b) => {
+                if (state.dashboardSortOrder === 'newest') {
+                    return new Date(b.createdAt) - new Date(a.createdAt);
+                } else if (state.dashboardSortOrder === 'oldest') {
+                    return new Date(a.createdAt) - new Date(b.createdAt);
+                } else if (state.dashboardSortOrder === 'name-asc') {
+                    return a.name.localeCompare(b.name);
+                }
+                return 0; // Should not happen
+            });
+
+            const batchesHtml = sortedBatches.map(batch => {
+                const statusStyles = {
+                    Completed: 'bg-green-100 text-green-800 border-green-300',
+                    Processing: 'bg-yellow-100 text-yellow-800 border-yellow-300 animate-pulse',
+                    Queue: 'bg-blue-100 text-blue-800 border-blue-300',
+                    Failed: 'bg-red-100 text-red-800 border-red-300' // New style for failed batches
+                };
+                const statusIcon = {
+                    Completed: getIcon('checkCircle', 16),
+                    Processing: getIcon('loader2', 16, 'animate-spin'),
+                    Queue: getIcon('clock', 16),
+                    Failed: getIcon('alertTriangle', 16, 'text-red-500') // New icon for failed batches
+                };
+
+                // Calculate generated images count for display
+                const generatedCount = batch.generatedImages.filter(img => img !== 'IN_PROCESS' && img !== 'ERROR_GENERATING').length;
+                const totalRequested = batch.imageCount;
+                const imageCountText = batch.status === 'Completed' || batch.status === 'Failed' ? `${generatedCount} of ${totalRequested} images` : '...';
+
+                return `
+                <div class="bg-white p-5 rounded-xl shadow-sm hover:shadow-lg transition-shadow border border-gray-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                  <div class="flex-grow">
+                    <h2 class="text-xl font-semibold text-gray-700">${batch.name}</h2>
+                    <p class="text-sm text-gray-500 mt-1">
+                        Created: ${new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(batch.createdAt))}
+                    </p>
+                    <div class="flex items-center flex-wrap gap-x-4 gap-y-2 text-gray-500 text-sm mt-3">
+                      <div class="px-3 py-1 text-sm font-medium rounded-full inline-flex items-center gap-2 border ${statusStyles[batch.status] || ''}">
+                        ${statusIcon[batch.status] || ''} ${batch.status}
+                      </div>
+                      <div class="flex items-center gap-2">
+                        ${getIcon('image', 16)}
+                        <span>${imageCountText}</span>
+                      </div>
+                      ${batch.status === 'Completed' || batch.status === 'Failed' && batch.favorites.length > 0 ? `
+                         <div class="flex items-center gap-2">
+                            ${getIcon('heart', 16, 'text-red-500')}
+                            <span>${batch.favorites.length} <a href="#" data-action="download-favorites" class="text-green-600 hover:underline font-medium">favorites</a></span>
+                         </div>
+                      ` : ''}
+                    </div>
+                  </div>
+                  <div class="w-full sm:w-auto mt-4 sm:mt-0">
+                    <button data-action="navigate" data-page="reviewResults" data-batch-id="${batch.id}" class="px-6 py-3 font-semibold rounded-lg shadow-md focus:outline-none focus:ring-2 focus:ring-offset-2 transition-transform transform hover:scale-105 active:scale-95 flex items-center justify-center gap-2 bg-gray-200 hover:bg-gray-300 text-gray-800 focus:ring-gray-400 w-full disabled:bg-gray-300 disabled:text-gray-500 disabled:scale-100 disabled:cursor-not-allowed">
+                      Review Results
+                    </button>
+                  </div>
+                </div>
+                `;
+            }).join('');
+
+            return `
+            <div class="animate-fade-in">
+                <header class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8">
+                  <div>
+                    <h1 class="text-4xl font-bold text-gray-800">Fabric Fusion Dashboard</h1>
+                    <p class="text-gray-500 mt-1">Merge model and swatches.</p>
+                  </div>
+                  <div class="flex items-center gap-4 mt-4 sm:mt-0">
+                    <select id="dashboard-sort" class="p-2 border border-gray-300 rounded-lg bg-white text-gray-700" onchange="state.dashboardSortOrder = this.value; render();">
+                        <option value="newest" ${state.dashboardSortOrder === 'newest' ? 'selected' : ''}>Created Date (Newest First)</option>
+                        <option value="oldest" ${state.dashboardSortOrder === 'oldest' ? 'selected' : ''}>Created Date (Oldest First)</option>
+                        <option value="name-asc" ${state.dashboardSortOrder === 'name-asc' ? 'selected' : ''}>Batch Name (A-Z)</option>
+                    </select>
+                    <button data-action="navigate" data-page="newBatch" class="px-6 py-3 font-semibold rounded-lg shadow-md focus:outline-none focus:ring-2 focus:ring-offset-2 transition-transform transform hover:scale-105 active:scale-95 flex items-center justify-center gap-2 bg-green-500 hover:bg-green-600 text-white focus:ring-green-500">
+                      ${getIcon('upload', 20)} Create New Batch
+                    </button>
+                  </div>
+                </header>
+                <div class="space-y-4">${batchesHtml}</div>
+            </div>
+            `;
+        }
+
+        function renderNewBatch() {
+            const modelFilePreview = state.newBatch.modelImage ? `
+                <div class="bg-white p-2 rounded-lg border border-gray-200 flex items-center justify-between text-sm">
+                    <div class="flex items-center gap-2 overflow-hidden">${getIcon('file', 16, 'text-gray-500 flex-shrink-0')} <span class="truncate">${state.newBatch.modelImage.name}</span></div>
+                    <button data-action="remove-model-image" class="p-1 rounded-full hover:bg-red-100 text-red-500">${getIcon('x', 16)}</button>
+                </div>
+            ` : '';
+
+            const swatchFilesPreview = state.newBatch.swatchImages.map((file, index) => `
+                <div class="bg-white p-2 rounded-lg border border-gray-200 flex items-center justify-between text-sm">
+                    <div class="flex items-center gap-2 overflow-hidden">${getIcon('file', 16, 'text-gray-500 flex-shrink-0')} <span class="truncate">${file.name}</span></div>
+                    <button data-action="remove-swatch-image" data-index="${index}" class="p-1 rounded-full hover:bg-red-100 text-red-500">${getIcon('x', 16)}</button>
+                </div>
+            `).join('');
+
+            return `
+            <div class="animate-fade-in">
+                <header class="mb-8">
+                    <button data-action="navigate" data-page="dashboard" class="flex items-center gap-2 text-gray-500 hover:text-gray-800 mb-4 font-medium">
+                      ${getIcon('arrowLeft', 20)} Back to Dashboard
+                    </button>
+                    <h1 class="text-4xl font-bold text-gray-800">Create a New Batch</h1>
+                    <p class="text-gray-500 mt-1">Upload your model and fabric swatches to get started.</p>
+                </header>
+                <div class="space-y-6">
+                    <div class="bg-white p-8 rounded-xl shadow-sm border border-gray-200 grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label for="batchName" class="block text-lg font-semibold text-gray-700 mb-2">Batch Name</label>
+                            <input id="batchName" type="text" value="${state.newBatch.batchName}" oninput="state.newBatch.batchName = this.value" placeholder="e.g., Spring 2025 Floral Polos" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 transition">
+                        </div>
+                        <div>
+                            <label for="initialAttempts" class="block text-lg font-semibold text-gray-700 mb-2">Number of Images Requested</label>
+                            <select id="initialAttempts" onchange="state.newBatch.initialAttempts = this.value" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 transition bg-white">
+                                <option value="2">2</option>
+                                <option value="4" selected>4</option>
+                                <option value="6">6</option>
+                                <option value="8">8</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid md:grid-cols-2 gap-6">
+                        <div class="bg-gray-50 border-2 border-dashed border-gray-300 rounded-xl p-6 text-center transition-colors hover:border-green-500 hover:bg-green-50">
+                            <div class="flex justify-center text-gray-400">${getIcon('image', 48)}</div>
+                            <h3 class="mt-2 text-lg font-semibold text-gray-700">Model Image</h3>
+                            <p class="mt-1 text-sm text-gray-500">Upload one photo of a person wearing the base shirt.</p>
+                            <label class="mt-4 inline-block px-4 py-2 bg-white border border-gray-300 rounded-lg cursor-pointer hover:bg-gray-100 text-gray-700 font-medium">
+                                <span>Select File</span>
+                                <input type="file" id="model-upload" class="sr-only" accept="image/*">
+                            </label>
+                            <div class="mt-4 space-y-2">${modelFilePreview}</div>
+                        </div>
+                        <div class="bg-gray-50 border-2 border-dashed border-gray-300 rounded-xl p-6 text-center transition-colors hover:border-green-500 hover:bg-green-50">
+                            <div class="flex justify-center text-gray-400">${getIcon('image', 48)}</div>
+                            <h3 class="mt-2 text-lg font-semibold text-gray-700">Fabric Swatches</h3>
+                            <p class="mt-1 text-sm text-gray-500">Upload one or more fabric pattern images.</p>
+                            <label class="mt-4 inline-block px-4 py-2 bg-white border border-gray-300 rounded-lg cursor-pointer hover:bg-gray-100 text-gray-700 font-medium">
+                                <span>Select Files</span>
+                                <input type="file" id="swatch-upload" class="sr-only" accept="image/*" multiple>
+                            </label>
+                            <div class="mt-4 space-y-2">${swatchFilesPreview}</div>
+                        </div>
+                    </div>
+                    <div class="flex justify-end items-center gap-4 pt-4">
+                        <button data-action="navigate" data-page="dashboard" class="px-6 py-3 font-semibold rounded-lg shadow-md focus:outline-none focus:ring-2 focus:ring-offset-2 transition-transform transform hover:scale-105 active:scale-95 flex items-center justify-center gap-2 bg-gray-200 hover:bg-gray-300 text-gray-800 focus:ring-gray-400">Cancel</button>
+                        <button data-action="start-batch" class="px-6 py-3 font-semibold rounded-lg shadow-md focus:outline-none focus:ring-2 focus:ring-offset-2 transition-transform transform hover:scale-105 active:scale-95 flex items-center justify-center gap-2 bg-green-500 hover:bg-green-600 text-white focus:ring-green-500">
+                           ${getIcon('upload', 20)} Start Batch
+                        </button>
+                    </div>
+                </div>
+            </div>
+            `;
+        }
+
+        function renderReviewResults() {
+            const batch = state.batches.find(b => b.id === state.activeBatchId);
+            if (!batch) return `<h2>Batch not found</h2>`;
+
+            const generatedImagesHtml = batch.generatedImages.map((imgUrl, index) => {
+                if (imgUrl === 'IN_PROCESS') {
+                    return `
+                    <div class="rounded-xl border border-gray-200 bg-gray-100 aspect-[2/3] flex flex-col items-center justify-center text-gray-500 animate-pulse">
+                        ${getIcon('loader2', 32, 'animate-spin')}
+                        <p class="mt-2 text-sm font-medium">IN PROCESS</p>
+                    </div>
+                    `;
+                } else if (imgUrl === 'ERROR_GENERATING') {
+                    return `
+                    <div class="rounded-xl border border-red-300 bg-red-50 aspect-[2/3] flex flex-col items-center justify-center text-red-700">
+                        ${getIcon('alertTriangle', 32, 'text-red-500')}
+                        <p class="mt-2 text-sm font-medium">GENERATION FAILED</p>
+                    </div>
+                    `;
+                }
+
+                const isFavorited = batch.favorites.includes(imgUrl);
+                return `
+                <div class="group relative rounded-xl overflow-hidden shadow-sm border border-gray-200">
+                    <img src="${imgUrl}" alt="Generated result ${index + 1}" class="w-full h-full object-cover aspect-[2/3]" />
+                    ${isFavorited ? `
+                        <div class="absolute top-2 right-2 p-2 bg-white/80 rounded-full shadow-md">
+                            ${getIcon('heart', 20, 'text-red-500 fill-current')}
+                        </div>
+                    ` : ''}
+                    <div class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-50 transition-all duration-300 flex items-center justify-center gap-4">
+                        <button data-action="toggle-favorite" data-batch-id="${batch.id}" data-img-url="${imgUrl}" class="p-3 bg-white rounded-full text-gray-700 scale-0 group-hover:scale-100 transition-transform duration-200 hover:bg-red-100 hover:text-red-500" title="Favorite">
+                            ${getIcon('heart', 20, isFavorited ? 'text-red-500 fill-current' : '')}
+                        </button>
+                        <a href="${imgUrl}" target="_blank" class="p-3 bg-white rounded-full text-gray-700 scale-0 group-hover:scale-100 transition-transform duration-200 delay-50 hover:bg-blue-100 hover:text-blue-500" title="View in new tab">
+                            ${getIcon('external-link', 20)}
+                        </a>
+                        <a href="${imgUrl}" download="result_${batch.id}_${index + 1}.jpg" class="p-3 bg-white rounded-full text-gray-700 scale-0 group-hover:scale-100 transition-transform duration-200 delay-100 hover:bg-green-100 hover:text-green-600" title="Download">
+                            ${getIcon('download', 20)}
+                        </a>
+                    </div>
+                </div>
+                `;
+            }).join('');
+
+            // Check if there are any failed images to enable the retry button
+            const hasFailedImages = batch.generatedImages.some(img => img === 'ERROR_GENERATING');
+
+            return `
+            <div class="animate-fade-in">
+                <header class="mb-8">
+                    <button data-action="navigate" data-page="dashboard" class="flex items-center gap-2 text-gray-500 hover:text-gray-800 mb-4 font-medium">
+                      ${getIcon('arrowLeft', 20)} Back to Dashboard
+                    </button>
+                    <h1 class="text-4xl font-bold text-gray-800">${batch.name}</h1>
+                    <p class="text-gray-500 mt-1">Review, favorite, and download your generated images.</p>
+                </header>
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 mb-8">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                        <h3 class="text-lg font-semibold text-gray-700">Source Files</h3>
+                        <div class="flex items-center gap-4 flex-wrap">
+                            <div class="font-semibold text-lg text-gray-700">
+                                Favorites: ${batch.favorites.length} out of ${batch.imageCount}
+                            </div>
+                            <a href="#" data-action="download-favorites" class="flex items-center gap-2 px-4 py-2 bg-green-500 text-white font-semibold rounded-lg shadow-sm hover:bg-green-600 transition">
+                                ${getIcon('download', 16)} Download Favorites
+                            </a>
+                            <a href="#" data-action="download-all-batch-images" data-batch-id="${batch.id}" class="flex items-center gap-2 px-4 py-2 bg-gray-500 text-white font-semibold rounded-lg shadow-sm hover:bg-gray-600 transition">
+                                ${getIcon('download', 16)} Download All
+                            </a>
+                             <div class="flex items-center gap-2">
+                                <select id="add-images-count" class="p-2 border border-gray-300 rounded-lg bg-white text-gray-700">
+                                    <option value="1">1</option>
+                                    <option value="2" selected>2</option>
+                                    <option value="3">3</option>
+                                    <option value="4">4</option>
+                                    <option value="5">5</option>
+                                </select>
+                                <button data-action="add-images" data-batch-id="${batch.id}" class="flex items-center gap-2 px-4 py-2 bg-blue-500 text-white font-semibold rounded-lg shadow-sm hover:bg-blue-600 transition">
+                                    ${getIcon('plus', 16)} Add Images
+                                </button>
+                            </div>
+                            ${hasFailedImages ? `
+                                <button data-action="retry-failed-images" data-batch-id="${batch.id}" class="flex items-center gap-2 px-4 py-2 bg-red-500 text-white font-semibold rounded-lg shadow-sm hover:bg-red-600 transition">
+                                    ${getIcon('alertTriangle', 16)} Retry Failed Images
+                                </button>
+                            ` : ''}
+                        </div>
+                    </div>
+                    <div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-4">
+                        <div class="sm:col-span-1">
+                            <h4 class="font-medium text-gray-600 mb-2 text-sm">Model Image</h4>
+                            <a href="${batch.modelImage}" target="_blank" class="block rounded-lg overflow-hidden cursor-pointer hover:shadow-md transition-shadow">
+                                <img src="${batch.modelImage}" alt="Source Model" class="w-full object-cover aspect-[2/3]" />
+                            </a>
+                        </div>
+                        <div class="sm:col-span-1">
+                            <h4 class="font-medium text-gray-600 mb-2 text-sm">Fabric Swatch</h4>
+                            <a href="${batch.swatchImages[0]}" target="_blank" class="block rounded-lg overflow-hidden cursor-pointer hover:shadow-md transition-shadow">
+                                <img src="${batch.swatchImages[0]}" alt="Source Swatch" class="w-full object-cover aspect-square" />
+                            </a>
+                            <p class="text-xs text-gray-500 mt-1 truncate" title="${batch.swatchFilename}">${batch.swatchFilename}</p>
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-700 mb-4">Generated Results (${batch.generatedImages.filter(img => img !== 'IN_PROCESS' && img !== 'ERROR_GENERATING').length} of ${batch.imageCount})</h3>
+                    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                        ${generatedImagesHtml}
+                    </div>
+                </div>
+            </div>
+            `;
+        }
+
+        function renderGallery() {
+            const allGeneratedImages = [];
+            state.batches.forEach(batch => {
+                if (batch.status === 'Completed' || batch.status === 'Failed') { // Include failed batches in gallery for generated images
+                    batch.generatedImages.forEach(imgUrl => {
+                        if (imgUrl !== 'IN_PROCESS' && imgUrl !== 'ERROR_GENERATING' && !allGeneratedImages.includes(imgUrl)) {
+                            allGeneratedImages.push(imgUrl);
+                        }
+                    });
+                }
+            });
+
+            const galleryHtml = allGeneratedImages.length > 0 ? allGeneratedImages.map((imgUrl, index) => {
+                // Find which batch this image belongs to to check if it's favorited
+                const parentBatch = state.batches.find(batch => batch.generatedImages.includes(imgUrl));
+                const isFavorited = parentBatch && parentBatch.favorites.includes(imgUrl);
+
+                return `
+                <div class="group relative rounded-xl overflow-hidden shadow-sm border border-gray-200">
+                    <img src="${imgUrl}" alt="Gallery image ${index + 1}" class="w-full h-full object-cover aspect-[2/3]" />
+                    ${isFavorited ? `
+                        <div class="absolute top-2 right-2 p-2 bg-white/80 rounded-full shadow-md">
+                            ${getIcon('heart', 20, 'text-red-500 fill-current')}
+                        </div>
+                    ` : ''}
+                    <div class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-50 transition-all duration-300 flex items-center justify-center gap-4">
+                        <button data-action="toggle-favorite-global" data-img-url="${imgUrl}" class="p-3 bg-white rounded-full text-gray-700 scale-0 group-hover:scale-100 transition-transform duration-200 hover:bg-red-100 hover:text-red-500" title="${isFavorited ? 'Unfavorite' : 'Favorite'}">
+                            ${getIcon('heart', 20, isFavorited ? 'text-red-500 fill-current' : '')}
+                        </button>
+                        <a href="${imgUrl}" target="_blank" class="p-3 bg-white rounded-full text-gray-700 scale-0 group-hover:scale-100 transition-transform duration-200 delay-50 hover:bg-blue-100 hover:text-blue-500" title="View in new tab">
+                            ${getIcon('external-link', 20)}
+                        </a>
+                        <a href="${imgUrl}" download="gallery_image_${index + 1}.jpg" class="p-3 bg-white rounded-full text-gray-700 scale-0 group-hover:scale-100 transition-transform duration-200 delay-100 hover:bg-green-100 hover:hover:text-green-600" title="Download">
+                            ${getIcon('download', 20)}
+                        </a>
+                    </div>
+                </div>
+                `;
+            }).join('') : `
+                <div class="col-span-full text-center py-10 text-gray-500">
+                    <p class="text-lg">No generated images in the gallery yet.</p>
+                    <p class="text-sm mt-2">Start a new batch to see images here!</p>
+                </div>
+            `;
+
+            return `
+            <div class="animate-fade-in">
+                <header class="mb-8">
+                    <h1 class="text-4xl font-bold text-gray-800">Image Gallery</h1>
+                    <p class="text-gray-500 mt-1">Browse all your generated images.</p>
+                </header>
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 mb-8">
+                    <h3 class="text-lg font-semibold text-gray-700">Total Images: ${allGeneratedImages.length}</h3>
+                </div>
+                <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                    ${galleryHtml}
+                </div>
+            </div>
+            `;
+        }
+
+
+        function renderFavorites() {
+            // Collect all unique favorited images from all batches
+            const allFavorites = [];
+            state.batches.forEach(batch => {
+                batch.favorites.forEach(favUrl => {
+                    if (!allFavorites.includes(favUrl)) {
+                        allFavorites.push(favUrl);
+                    }
+                });
+            });
+
+            const favoritesHtml = allFavorites.length > 0 ? allFavorites.map((imgUrl, index) => `
+                <div class="group relative rounded-xl overflow-hidden shadow-sm border border-gray-200">
+                    <img src="${imgUrl}" alt="Favorited image ${index + 1}" class="w-full h-full object-cover aspect-[2/3]" />
+                    <div class="absolute top-2 right-2 p-2 bg-white/80 rounded-full shadow-md">
+                        ${getIcon('heart', 20, 'text-red-500 fill-current')}
+                    </div>
+                    <div class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-50 transition-all duration-300 flex items-center justify-center gap-4">
+                        <button data-action="toggle-favorite-global" data-img-url="${imgUrl}" class="p-3 bg-white rounded-full text-gray-700 scale-0 group-hover:scale-100 transition-transform duration-200 hover:bg-red-100 hover:text-red-500" title="Unfavorite">
+                            ${getIcon('heart', 20, 'text-red-500 fill-current')}
+                        </button>
+                        <a href="${imgUrl}" target="_blank" class="p-3 bg-white rounded-full text-gray-700 scale-0 group-hover:scale-100 transition-transform duration-200 delay-50 hover:bg-blue-100 hover:text-blue-500" title="View in new tab">
+                            ${getIcon('external-link', 20)}
+                        </a>
+                        <a href="${imgUrl}" download="favorite_${index + 1}.jpg" class="p-3 bg-white rounded-full text-gray-700 scale-0 group-hover:scale-100 transition-transform duration-200 delay-100 hover:bg-green-100 hover:text-green-600" title="Download">
+                            ${getIcon('download', 20)}
+                        </a>
+                    </div>
+                </div>
+            `).join('') : `
+                <div class="col-span-full text-center py-10 text-gray-500">
+                    <p class="text-lg">No favorited images yet.</p>
+                    <p class="text-sm mt-2">Go to your batches and click the heart icon to favorite images.</p>
+                </div>
+            `;
+
+            return `
+            <div class="animate-fade-in">
+                <header class="mb-8">
+                    <h1 class="text-4xl font-bold text-gray-800">My Favorites</h1>
+                    <p class="text-gray-500 mt-1">All your cherished generated images in one place.</p>
+                </header>
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 mb-8">
+                    <div class="flex items-center justify-between flex-wrap gap-4">
+                        <h3 class="text-lg font-semibold text-gray-700">Total Favorites: ${allFavorites.length}</h3>
+                        ${allFavorites.length > 0 ? `
+                            <a href="#" data-action="download-all-favorites" class="flex items-center gap-2 px-4 py-2 bg-green-500 text-white font-semibold rounded-lg shadow-sm hover:bg-green-600 transition">
+                                ${getIcon('download', 16)} Download All Favorites
+                            </a>
+                        ` : ''}
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                    ${favoritesHtml}
+                </div>
+            </div>
+            `;
+        }
+
+        function renderBatchJobHistory() {
+            // Get today's date and format it for input default values
+            const today = new Date();
+            const year = today.getFullYear();
+            const month = String(today.getMonth() + 1).padStart(2, '0'); // Months are 0-indexed
+            const day = String(today.getDate()).padStart(2, '0');
+            const defaultDate = `${year}-${month}-${day}`;
+
+            return `
+                <div class="animate-fade-in">
+                    <header class="mb-8">
+                        <h1 class="text-4xl font-bold text-gray-800">Batch Job History</h1>
+                        <p class="text-gray-500 mt-1">View and download a history of your image generation batches.</p>
+                    </header>
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+                        <h3 class="text-lg font-semibold text-gray-700 mb-4">Download Batch History (CSV)</h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+                            <div>
+                                <label for="history-start-date" class="block text-sm font-medium text-gray-700 mb-2">Start Date:</label>
+                                <input type="date" id="history-start-date" value="2025-01-01" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                            <div>
+                                <label for="history-end-date" class="block text-sm font-medium text-gray-700 mb-2">End Date:</label>
+                                <input type="date" id="history-end-date" value="${defaultDate}" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                        </div>
+                        <div class="flex justify-end">
+                            <button data-action="download-batch-history-csv" class="flex items-center gap-2 px-6 py-3 bg-blue-500 text-white font-semibold rounded-lg shadow-md hover:bg-blue-600 transition">
+                                ${getIcon('download', 20)} Download CSV
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderUserManagement() {
+            const usersHtml = state.users.map(user => `
+                <tr class="border-b border-gray-200 hover:bg-gray-50">
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${user.email}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${user.role}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${user.status === 'Active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
+                            ${user.status}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                        <button data-action="edit-user" data-user-id="${user.id}" class="text-blue-600 hover:text-blue-900 flex items-center gap-1">
+                            ${getIcon('edit', 16)} Edit
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+
+            return `
+                <div class="animate-fade-in">
+                    <header class="mb-8">
+                        <h1 class="text-4xl font-bold text-gray-800">User Management</h1>
+                        <p class="text-gray-500 mt-1">Manage user accounts and permissions within the FabricFusion platform.</p>
+                    </header>
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-gray-200">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Role</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                                        <th scope="col" class="relative px-6 py-3"><span class="sr-only">Edit</span></th>
+                                    </tr>
+                                </thead>
+                                <tbody class="bg-white divide-y divide-gray-200">
+                                    ${usersHtml}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+
+        // --- Main Render Function ---
+        function render() {
+            let html;
+            if (!state.isLoggedIn) {
+                html = renderLogin();
+                sidebar.classList.add('hidden'); // Hide sidebar on login page
+                mainLayout.classList.remove('flex'); // Remove flex from main layout to center login
+                mainLayout.classList.add('block'); // Add block to allow centering
+            } else {
+                let batchNavListHtml = state.batches.map(batch => `
+                    <li>
+                        <a href="#" data-action="navigate" data-page="reviewResults" data-batch-id="${batch.id}" 
+                           class="flex items-center gap-3 p-2 rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-800 transition-colors text-sm truncate" 
+                           id="nav-batch-${batch.id}" title="${batch.name}">
+                            <span class="w-2 h-2 rounded-full ${batch.status === 'Completed' ? 'bg-green-500' : batch.status === 'Processing' ? 'bg-yellow-500' : batch.status === 'Failed' ? 'bg-red-500' : 'bg-blue-500'}"></span>
+                            <span>${batch.name}</span>
+                        </a>
+                    </li>
+                `).join('');
+
+                const batchNavListElement = document.getElementById('batch-nav-list');
+                if (batchNavListElement) { // Ensure element exists before setting innerHTML
+                    batchNavListElement.innerHTML = batchNavListHtml;
+                }
+
+                sidebar.classList.remove('hidden'); // Show sidebar when logged in
+                mainLayout.classList.add('flex'); // Add flex back to main layout
+                mainLayout.classList.remove('block'); // Remove block
+                
+                switch (state.currentPage) {
+                    case 'newBatch':
+                        html = renderNewBatch();
+                        break;
+                    case 'reviewResults':
+                        html = renderReviewResults();
+                        break;
+                    case 'gallery':
+                        html = renderGallery();
+                        break;
+                    case 'favorites':
+                        html = renderFavorites();
+                        break;
+                    case 'batchJobHistory': // Renamed from batchJobMonitoring
+                        html = renderBatchJobHistory();
+                        break;
+                    case 'userManagement':
+                        html = renderUserManagement();
+                        break;
+                    case 'dashboard':
+                    default:
+                        html = renderDashboard();
+                }
+            }
+            app.innerHTML = html;
+
+            // Re-bind select value after render (only for newBatch page)
+            if (state.currentPage === 'newBatch') {
+                const initialAttemptsSelect = document.getElementById('initialAttempts');
+                if (initialAttemptsSelect) {
+                    initialAttemptsSelect.value = state.newBatch.initialAttempts;
+                }
+            }
+            // Re-bind select value for add images dropdown on reviewResults page
+            if (state.currentPage === 'reviewResults') {
+                const addImagesCountSelect = document.getElementById('add-images-count');
+                if (addImagesCountSelect) {
+                    // Set default value if needed, or leave as is (default to 2 as per option)
+                }
+            }
+
+            // Update active navigation link in sidebar (only if logged in)
+            if (state.isLoggedIn) {
+                document.querySelectorAll('aside nav a').forEach(link => {
+                    link.classList.remove('bg-gray-100', 'font-semibold');
+                    link.classList.add('font-medium');
+                });
+                let activeLink;
+                if (state.currentPage === 'reviewResults' && state.activeBatchId) {
+                    activeLink = document.getElementById(`nav-batch-${state.activeBatchId}`);
+                } else {
+                    activeLink = document.getElementById(`nav-${state.currentPage}`);
+                }
+                
+                if (activeLink) {
+                    activeLink.classList.add('bg-gray-100', 'font-semibold');
+                    activeLink.classList.remove('font-medium');
+                }
+            }
+        }
+
+        // --- Event Handlers & Logic ---
+        function handleNavigate(page, batchId = null) {
+            state.currentPage = page;
+            state.activeBatchId = batchId ? parseInt(batchId) : null;
+            render();
+        }
+        
+        function handleLogin(email) {
+            // Simulate sending a login link
+            showModal("Login Link Sent", `A magic login link has been been sent to ${email}. Check your inbox to log in!`);
+            // In a real app, you'd send an actual email and wait for a callback/redirect.
+            // For this prototype, we'll auto-login after a short delay.
+            setTimeout(() => {
+                state.isLoggedIn = true;
+                state.currentPage = 'dashboard'; // Navigate to dashboard after simulated login
+                render();
+            }, 1500); // Simulate network delay
+        }
+
+        function handleLogout() {
+            state.isLoggedIn = false;
+            state.currentPage = 'login';
+            state.activeBatchId = null; // Clear active batch
+            render();
+            showModal("Logged Out", "You have been successfully logged out.");
+        }
+
+        function handleStartBatch() {
+             if (!state.newBatch.modelImage || state.newBatch.swatchImages.length === 0 || !state.newBatch.batchName) {
+                showModal("Missing Information", "Please provide a model image, at least one swatch, and a batch name to start a new batch.");
+                return;
+            }
+            const newBatch = {
+                id: Date.now(),
+                name: state.newBatch.batchName,
+                status: 'Processing',
+                imageCount: parseInt(state.newBatch.initialAttempts),
+                createdAt: new Date(),
+                // For demonstration, using placeholder images. In a real app, these would be uploaded and return URLs.
+                modelImage: URL.createObjectURL(state.newBatch.modelImage),
+                swatchImages: state.newBatch.swatchImages.map(file => URL.createObjectURL(file)),
+                swatchFilename: state.newBatch.swatchImages[0].name,
+                generatedImages: [],
+                favorites: [],
+            };
+            
+            state.batches = [newBatch, ...state.batches.map(b => b.status === 'Processing' ? {...b, status: 'Queue'} : b)];
+            state.newBatch = { modelImage: null, swatchImages: [], batchName: '', initialAttempts: 4 }; // Reset form
+            handleNavigate('dashboard');
+
+            // Simulate image generation process
+            setTimeout(() => {
+                state.batches = state.batches.map(b => {
+                    if (b.id === newBatch.id) {
+                        const results = [];
+                        for(let i=0; i < b.imageCount; i++) {
+                            // Simulate some images failing for the new batch
+                            if (Math.random() < 0.2 && i % 2 === 0) { // 20% chance to fail, only on even indices for variety
+                                results.push('ERROR_GENERATING');
+                            } else {
+                                results.push(`https://placehold.co/800x1200/${Math.floor(Math.random()*16777215).toString(16)}/ffffff?text=Result+${i+1}`);
+                            }
+                        }
+                        // If any images failed, set status to 'Failed', otherwise 'Completed'
+                        const newStatus = results.some(img => img === 'ERROR_GENERATING') ? 'Failed' : 'Completed';
+                        return { ...b, status: newStatus, generatedImages: results };
+                    }
+                    return b;
+                });
+                // Re-sort batches after a new one is completed/added to ensure dashboard reflects correct order
+                // This is important because the initial sort happens on render, but new batches are added async.
+                render(); 
+            }, 3000);
+        }
+        
+        function handleToggleFavorite(batchId, imgUrl) {
+            const batch = state.batches.find(b => b.id === parseInt(batchId));
+            if (batch) {
+                const isFavorited = batch.favorites.includes(imgUrl);
+                batch.favorites = isFavorited 
+                    ? batch.favorites.filter(fav => fav !== imgUrl)
+                    : [...batch.favorites, imgUrl];
+                render();
+            }
+        }
+
+        // New function to handle unfavoriting from the global favorites page and gallery
+        function handleToggleFavoriteGlobal(imgUrl) {
+            state.batches.forEach(batch => {
+                const isFavorited = batch.favorites.includes(imgUrl);
+                if (isFavorited) {
+                    batch.favorites = batch.favorites.filter(fav => fav !== imgUrl);
+                } else {
+                    // If not favorited, add it to the favorites of the batch it belongs to
+                    // This assumes an image only belongs to one batch, which is true in this prototype
+                    if (batch.generatedImages.includes(imgUrl)) {
+                        batch.favorites.push(imgUrl);
+                    }
+                }
+            });
+            render();
+        }
+
+
+        function handleAddImages(batchId, count) {
+            const batch = state.batches.find(b => b.id === parseInt(batchId));
+            if (!batch) return;
+
+            showModal("Request Queued", `Your request for ${count} more images has been queued. Please check back later for the results.`);
+            
+            batch.imageCount += count;
+            // Add 'IN_PROCESS' placeholders for the new images
+            for(let i = 0; i < count; i++) {
+                batch.generatedImages.push('IN_PROCESS');
+            }
+            // If the batch was 'Completed' but now has new images to process, set status to 'Processing'
+            if (batch.status === 'Completed') {
+                batch.status = 'Processing';
+            }
+            render();
+
+            // Simulate new image generation
+            setTimeout(() => {
+                let processedCount = 0;
+                batch.generatedImages = batch.generatedImages.map(img => {
+                    if (img === 'IN_PROCESS' && processedCount < count) {
+                        processedCount++;
+                        // Simulate some images failing during "add more"
+                        if (Math.random() < 0.2) {
+                            return 'ERROR_GENERATING';
+                        }
+                        return `https://placehold.co/800x1200/${Math.floor(Math.random()*16777215).toString(16)}/ffffff?text=Extra+Result`;
+                    }
+                    return img;
+                });
+                // After adding, check if there are any remaining 'IN_PROCESS' or 'ERROR_GENERATING' images
+                const anyProcessing = batch.generatedImages.some(img => img === 'IN_PROCESS');
+                const anyFailed = batch.generatedImages.some(img => img === 'ERROR_GENERATING');
+
+                if (!anyProcessing && !anyFailed) {
+                    batch.status = 'Completed';
+                } else if (anyFailed) {
+                    batch.status = 'Failed';
+                } else {
+                    batch.status = 'Processing'; // Should not happen if all are processed, but as a fallback
+                }
+
+                if(state.currentPage === 'reviewResults' && state.activeBatchId === batch.id) {
+                    render(); // Re-render review results if still on that page for the active batch
+                } else if (state.currentPage === 'dashboard' || state.currentPage === 'gallery') {
+                    render(); // Also re-render dashboard or gallery if on those pages to show updates
+                }
+            }, 4000);
+        }
+
+        function handleDownloadAllBatchImages(batchId) {
+            const batch = state.batches.find(b => b.id === parseInt(batchId));
+            if (!batch || batch.generatedImages.filter(img => img !== 'IN_PROCESS' && img !== 'ERROR_GENERATING').length === 0) {
+                showModal("No Images", "There are no generated images in this batch to download.");
+                return;
+            }
+            showModal("Download Initiated", `Simulating download of all ${batch.generatedImages.filter(img => img !== 'IN_PROCESS' && img !== 'ERROR_GENERATING').length} successfully generated images from batch "${batch.name}" as a zip file.`);
+            // In a real application, you'd trigger a backend download here.
+        }
+
+        function handleRetryFailedImages(batchId) {
+            const batch = state.batches.find(b => b.id === parseInt(batchId));
+            if (!batch) return;
+
+            const failedImagesCount = batch.generatedImages.filter(img => img === 'ERROR_GENERATING').length;
+            if (failedImagesCount === 0) {
+                showModal("No Failed Images", "There are no failed images in this batch to retry.");
+                return;
+            }
+
+            showModal("Retrying Images", `Attempting to retry ${failedImagesCount} failed image(s). Please wait...`);
+
+            // Change status of failed images to 'IN_PROCESS' and update batch status
+            batch.generatedImages = batch.generatedImages.map(img => 
+                img === 'ERROR_GENERATING' ? 'IN_PROCESS' : img
+            );
+            batch.status = 'Processing'; // Set batch status to processing while retrying
+            render();
+
+            // Simulate regeneration for failed images
+            setTimeout(() => {
+                batch.generatedImages = batch.generatedImages.map(img => {
+                    if (img === 'IN_PROCESS') {
+                        // Simulate retry success or failure
+                        if (Math.random() < 0.1) { // 10% chance to fail again on retry
+                            return 'ERROR_GENERATING';
+                        }
+                        return `https://placehold.co/800x1200/${Math.floor(Math.random()*16777215).toString(16)}/ffffff?text=Retried+Result`;
+                    }
+                    return img;
+                });
+
+                // After retry, check overall batch status
+                const anyProcessing = batch.generatedImages.some(img => img === 'IN_PROCESS');
+                const anyFailed = batch.generatedImages.some(img => img === 'ERROR_GENERATING');
+
+                if (!anyProcessing && !anyFailed) {
+                    batch.status = 'Completed';
+                    showModal("Retry Complete", "All failed images have been successfully regenerated!");
+                } else if (anyFailed) {
+                    batch.status = 'Failed';
+                    showModal("Retry Partial Success", "Some images were regenerated, but others failed again. You can try retrying again.");
+                } else {
+                    batch.status = 'Processing'; // Should not happen if all are processed
+                }
+                render();
+            }, 4000);
+        }
+
+        function handleDownloadBatchHistoryCsv() {
+            const startDateInput = document.getElementById('history-start-date');
+            const endDateInput = document.getElementById('history-end-date');
+
+            const startDate = startDateInput ? new Date(startDateInput.value) : null;
+            const endDate = endDateInput ? new Date(endDateInput.value) : null;
+
+            if (!startDate || !endDate || isNaN(startDate) || isNaN(endDate)) {
+                showModal("Invalid Date Range", "Please select valid start and end dates.");
+                return;
+            }
+            
+            // Adjust end date to include the entire day
+            endDate.setHours(23, 59, 59, 999);
+
+            const filteredBatches = state.batches.filter(batch => {
+                const batchDate = new Date(batch.createdAt);
+                return batchDate >= startDate && batchDate <= endDate;
+            });
+
+            if (filteredBatches.length === 0) {
+                showModal("No Data Found", "No batch jobs found within the specified date range.");
+                return;
+            }
+
+            // CSV Headers
+            const headers = [
+                "Batch ID", "Batch Name", "Status", "Images Requested", "Images Generated",
+                "Created At", "Model Image URL", "Swatch Image URLs", "Swatch Filename",
+                "Favorited Images Count", "Favorited Image URLs"
+            ];
+
+            // CSV Rows
+            const rows = filteredBatches.map(batch => {
+                const generatedCount = batch.generatedImages.filter(img => img !== 'IN_PROCESS' && img !== 'ERROR_GENERATING').length;
+                const swatchImageUrls = batch.swatchImages.join('; '); // Join multiple URLs with a semicolon
+                const favoritedImageUrls = batch.favorites.join('; ');
+
+                return [
+                    batch.id,
+                    `"${batch.name.replace(/"/g, '""')}"`, // Escape double quotes
+                    batch.status,
+                    batch.imageCount,
+                    generatedCount,
+                    batch.createdAt.toISOString(),
+                    batch.modelImage,
+                    `"${swatchImageUrls.replace(/"/g, '""')}"`,
+                    `"${batch.swatchFilename.replace(/"/g, '""')}"`,
+                    batch.favorites.length,
+                    `"${favoritedImageUrls.replace(/"/g, '""')}"`
+                ].join(',');
+            });
+
+            const csvContent = [headers.join(','), ...rows].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.setAttribute('href', url);
+            link.setAttribute('download', `batch_history_${startDateInput.value}_to_${endDateInput.value}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url); // Clean up the URL object
+
+            showModal("Download Complete", "Batch history CSV file has been downloaded.");
+        }
+
+        function handleEditUser(userId) {
+            showUserEditModal(userId);
+        }
+
+        function handleSaveUserChanges() {
+            const userId = state.editingUserId;
+            const newRole = editUserRoleSelect.value;
+            const newStatus = editUserStatusSelect.value;
+
+            state.users = state.users.map(user => {
+                if (user.id === userId) {
+                    return { ...user, role: newRole, status: newStatus };
+                }
+                return user;
+            });
+            hideUserEditModal();
+            render(); // Re-render to reflect changes
+            showModal("User Updated", `User ${editUserEmailInput.value} has been updated.`);
+        }
+
+
+        // --- Event Delegation ---
+        document.body.addEventListener('click', e => { // Changed to body to catch login form submit
+            const target = e.target.closest('[data-action]');
+            if (!target) return;
+
+            const { action, page, batchId, imgUrl, userId } = target.dataset; // Added userId
+
+            switch (action) {
+                case 'navigate':
+                    handleNavigate(page, batchId);
+                    break;
+                case 'start-batch':
+                    handleStartBatch();
+                    break;
+                case 'toggle-favorite':
+                    handleToggleFavorite(batchId, imgUrl);
+                    break;
+                case 'toggle-favorite-global': 
+                    handleToggleFavoriteGlobal(imgUrl);
+                    break;
+                case 'add-images': // Changed from request-more
+                    const countSelect = document.getElementById('add-images-count');
+                    const count = countSelect ? parseInt(countSelect.value, 10) : 2; // Default to 2 if not found
+                    handleAddImages(batchId, count);
+                    break;
+                case 'download-favorites':
+                    e.preventDefault();
+                    showModal("Download Initiated", "Simulating download of favorited images as a zip file.");
+                    break;
+                case 'download-all-batch-images': // New action for downloading all images in a batch
+                    e.preventDefault();
+                    handleDownloadAllBatchImages(batchId);
+                    break;
+                case 'download-all-favorites': 
+                    e.preventDefault();
+                    showModal("Download Initiated", "Simulating download of ALL favorited images as a zip file.");
+                    break;
+                case 'retry-failed-images': // New action for retrying failed images
+                    e.preventDefault();
+                    handleRetryFailedImages(batchId);
+                    break;
+                case 'download-batch-history-csv': // New action for downloading batch history CSV
+                    e.preventDefault();
+                    handleDownloadBatchHistoryCsv();
+                    break;
+                case 'edit-user': // New action for editing a user
+                    e.preventDefault();
+                    handleEditUser(parseInt(userId));
+                    break;
+                case 'cancel-edit-user':
+                    e.preventDefault();
+                    hideUserEditModal();
+                    break;
+                case 'save-user-changes':
+                    e.preventDefault();
+                    handleSaveUserChanges();
+                    break;
+                case 'remove-model-image':
+                    state.newBatch.modelImage = null;
+                    render();
+                    break;
+                case 'remove-swatch-image':
+                    const index = parseInt(target.dataset.index);
+                    state.newBatch.swatchImages.splice(index, 1);
+                    render();
+                    break;
+                case 'logout':
+                    e.preventDefault();
+                    handleLogout();
+                    break;
+            }
+        });
+
+        document.body.addEventListener('change', e => { // Changed to body for broader event capture
+            if (e.target.id === 'model-upload') {
+                state.newBatch.modelImage = e.target.files[0];
+                render();
+            } else if (e.target.id === 'swatch-upload') {
+                state.newBatch.swatchImages.push(...Array.from(e.target.files));
+                if (state.newBatch.swatchImages.length > 0 && !state.newBatch.batchName) {
+                    state.newBatch.batchName = state.newBatch.swatchImages[0].name.replace(/\.[^/.]+$/, "") + " Collection";
+                }
+                render();
+            } else if (e.target.id === 'initialAttempts') {
+                state.newBatch.initialAttempts = parseInt(e.target.value, 10);
+            } else if (e.target.id === 'dashboard-sort') { // New change handler for sorting
+                state.dashboardSortOrder = e.target.value;
+                render(); // Re-render to apply new sort order
+            }
+            // No specific change handler needed for 'add-images-count' as its value is read on button click.
+        });
+
+        // Event listener for the custom modal close button
+        modalCloseButton.addEventListener('click', hideModal);
+
+        // Event listener for the login form submission
+        document.body.addEventListener('submit', e => {
+            if (e.target.id === 'login-form') {
+                e.preventDefault();
+                const emailInput = document.getElementById('email');
+                if (emailInput && emailInput.value) {
+                    handleLogin(emailInput.value);
+                } else {
+                    showModal("Input Required", "Please enter your email address.");
+                }
+            }
+        });
+
+        // Initial Render
+        render();
+    </script>
+</body>
+</html>

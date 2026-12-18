@@ -1,0 +1,48 @@
+# Git and IDE (keep .git so Dockerfile can run git submodule update for totodev)
+.gitignore
+.cursor
+.vscode
+*.swp
+*.swo
+*~
+
+# Python
+__pycache__
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv
+venv
+env
+.eggs
+*.egg-info
+*.egg
+.mypy_cache
+.ruff_cache
+.pytest_cache
+.coverage
+htmlcov
+
+# Tests and dev (not needed in image)
+tests
+notebooks
+*.md
+!CLAUDE.md
+
+# Local/volatile
+volatile/uploads/*
+volatile/results/*
+*.log
+.env
+.env.*
+!.env.example
+
+# Build and Docker
+Dockerfile*
+docker-compose*
+.dockerignore
+
+# OS
+.DS_Store
+Thumbs.db

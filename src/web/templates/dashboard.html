@@ -1,0 +1,324 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Fabric Fusion{% endblock %}
+
+{% block content %}
+<div class="p-6 space-y-6">
+    <h2 class="text-2xl font-bold text-slate-900">Dashboard Overview</h2>
+    
+    <!-- Statistics Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 animate-fade-in">
+        <div class="bg-white rounded-lg shadow p-5">
+            <p class="text-sm font-medium text-slate-500">Today</p>
+            <p class="text-3xl font-bold text-slate-900">{{ stats.today }}</p>
+            <p class="text-xs text-slate-400">images generated</p>
+        </div>
+        <div class="bg-white rounded-lg shadow p-5">
+            <p class="text-sm font-medium text-slate-500">This Week</p>
+            <p class="text-3xl font-bold text-slate-900">{{ stats.this_week }}</p>
+            <p class="text-xs text-slate-400">images generated</p>
+        </div>
+        <div class="bg-white rounded-lg shadow p-5">
+            <p class="text-sm font-medium text-slate-500">This Month</p>
+            <p class="text-3xl font-bold text-slate-900">{{ stats.this_month }}</p>
+            <p class="text-xs text-slate-400">images generated</p>
+        </div>
+        <div class="bg-white rounded-lg shadow p-5">
+            <p class="text-sm font-medium text-slate-500">Last Month</p>
+            <p class="text-3xl font-bold text-slate-900">{{ stats.last_month }}</p>
+            <p class="text-xs text-slate-400">images generated</p>
+        </div>
+    </div>
+    
+    <!-- Image Usage Information -->
+    <div id="image-usage-dashboard" class="bg-white rounded-lg shadow p-6">
+        <h3 class="text-xl font-bold text-slate-900 mb-4">Your Image Usage</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="text-center p-4 bg-slate-50 rounded-lg">
+                <p class="text-2xl font-bold text-indigo-600" id="dashboard-images-today">-</p>
+                <p class="text-sm text-slate-600">Your Images Today</p>
+                <p class="text-xs text-slate-500" id="dashboard-daily-limit">Limit: -</p>
+                <p class="text-xs text-slate-500 mt-1">
+                    <span id="dashboard-remaining-today">-</span>
+                </p>
+            </div>
+            <div class="text-center p-4 bg-slate-50 rounded-lg">
+                <p class="text-2xl font-bold text-indigo-600" id="dashboard-images-total">-</p>
+                <p class="text-sm text-slate-600">Your Images this Month</p>
+                <p class="text-xs text-slate-500" id="dashboard-total-limit">Limit: -</p>
+                <p class="text-xs text-slate-500 mt-1">
+                    <span id="dashboard-remaining-total">-</span>
+                </p>
+            </div>
+        </div>
+        <div class="mt-4 text-center">
+            <button type="button" id="dashboard-refresh-usage" class="text-sm text-indigo-600 hover:text-indigo-800 font-medium">
+                <i class="fa-solid fa-refresh mr-1"></i>Refresh Usage
+            </button>
+        </div>
+    </div>
+    
+    <!-- Queue Status -->
+    <div id="queue-status" class="bg-white rounded-lg shadow p-6">
+        <h3 class="text-xl font-bold text-slate-900 mb-4">Processing Queue</h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="text-center p-4 bg-orange-50 rounded-lg">
+                <p class="text-2xl font-bold text-orange-600" id="queue-count">-</p>
+                <p class="text-sm text-slate-600">In Queue</p>
+            </div>
+            <div class="text-center p-4 bg-blue-50 rounded-lg">
+                <p class="text-2xl font-bold text-blue-600" id="running-count">-</p>
+                <p class="text-sm text-slate-600">Processing</p>
+            </div>
+            <div class="text-center p-4 bg-slate-50 rounded-lg">
+                <p class="text-2xl font-bold text-slate-600" id="total-pending">-</p>
+                <p class="text-sm text-slate-600">Total Pending</p>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Recent Batch Jobs -->
+    <h3 class="text-xl font-bold text-slate-900 mt-6">Recent Batch Jobs</h3>
+    <div id="batch-jobs-list" class="space-y-4">
+        {% if recent_jobs %}
+            {% for job in recent_jobs %}
+            <div class="flex items-center justify-between p-4 bg-slate-50 rounded-lg shadow-sm flex-wrap gap-[15px]" data-job-id="{{ job.id }}">
+                <div class="flex items-center gap-4 ">
+                    <div class="w-16 h-16 min-w-16 min-h-16 rounded-md overflow-hidden border border-slate-200 image-wrapper">
+                        <img src="{{ job.model.url }}" alt="Model" class="w-full h-full object-cover lightbox-trigger"
+                             data-check-dimensions="true" data-image-type="model">
+                        <div class="dimension-warning" style="display: none;">
+                            <div class="dimension-warning-tooltip" style="width: 200px; font-size: 11px;">Model image dimensions are below the minimum required size of 500x500px. This may result in poor quality output.</div>
+                            !
+                        </div>
+                    </div>
+                    <div>
+                        <p class="font-semibold text-slate-800">{{ job.name }}</p>
+                        <p class="text-sm text-slate-500">Created: {{ job.created_at | to_mst }}</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-4 flex-wrap">
+                    <div class="status-badge">
+                        {% if job.status == 'pending' %}
+                            <span class="px-3 py-1 text-sm font-semibold rounded-full bg-yellow-100 text-yellow-800 flex items-center space-x-2">
+                                <i class="fa-solid fa-spinner animate-pulse"></i><span>Pending</span>
+                            </span>
+                        {% elif job.status == 'queued' %}
+                            <span class="px-3 py-1 text-sm font-semibold rounded-full bg-orange-100 text-orange-800 flex items-center space-x-2">
+                                <i class="fa-solid fa-clock"></i><span>Queue #{{ job.queue_position or 'N/A' }}</span>
+                            </span>
+                        {% elif job.status == 'running' %}
+                            <span class="px-3 py-1 text-sm font-semibold rounded-full bg-blue-100 text-blue-800 flex items-center space-x-2">
+                                <i class="fa-solid fa-spinner animate-spin"></i><span>Running ({{ job.progress }}%)</span>
+                            </span>
+                        {% elif job.status == 'completed' %}
+                            <span class="px-3 py-1 text-sm font-semibold rounded-full bg-green-100 text-green-800 flex items-center space-x-2">
+                                <i class="fa-solid fa-check-circle"></i><span>Completed</span>
+                            </span>
+                        {% elif job.status == 'failed' %}
+                            <span class="px-3 py-1 text-sm font-semibold rounded-full bg-red-100 text-red-800 flex items-center space-x-2">
+                                <i class="fa-solid fa-exclamation-triangle"></i><span>Failed</span>
+                            </span>
+                        {% endif %}
+                    </div>
+                    {% if job.status == 'running' %}
+                        <button disabled 
+                                class="px-3 py-1 bg-slate-400 text-slate-200 font-bold rounded-lg cursor-not-allowed">
+                            View Results
+                        </button>
+                    {% else %}
+                        <a href="{{ url_for('review_results', batch_id=job.id) }}" 
+                           class="px-3 py-1 bg-indigo-600 text-white font-bold rounded-lg hover:bg-indigo-700 transition-colors">
+                            View Results
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="text-center p-8 text-slate-500">
+                <p>No recent batch jobs found.</p>
+                <a href="{{ url_for('new_batch') }}" class="mt-4 inline-block px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">
+                    Create Your First Batch
+                </a>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+// Function to update queue statistics
+function updateQueueStats() {
+    fetch('/api/queue/stats')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const stats = data.stats;
+                document.getElementById('queue-count').textContent = stats.queued || 0;
+                document.getElementById('running-count').textContent = stats.running || 0;
+                document.getElementById('total-pending').textContent = stats.total_in_progress || 0;
+            }
+        })
+        .catch(error => {
+            console.error('Error fetching queue stats:', error);
+            // Set default values on error
+            document.getElementById('queue-count').textContent = '0';
+            document.getElementById('running-count').textContent = '0';
+            document.getElementById('total-pending').textContent = '0';
+        });
+}
+
+// Function to update job statuses (including queue positions)
+function updateJobStatuses() {
+    const jobElements = document.querySelectorAll('[data-job-id]');
+    
+    jobElements.forEach(element => {
+        const jobId = element.dataset.jobId;
+        
+        fetch(`/api/batch/${jobId}/status`)
+            .then(response => response.json())
+            .then(job => {
+                const statusBadge = element.querySelector('.status-badge span');
+                const viewResultsButton = element.querySelector('a[href*="review-results"], button');
+                
+                if (statusBadge) {
+                    // Update status badge based on current status
+                    if (job.status === 'queued') {
+                        statusBadge.className = 'px-3 py-1 text-sm font-semibold rounded-full bg-orange-100 text-orange-800 flex items-center space-x-2';
+                        statusBadge.innerHTML = `<i class="fa-solid fa-clock"></i><span>Queue #${job.queue_position || 'N/A'}</span>`;
+                    } else if (job.status === 'running') {
+                        statusBadge.className = 'px-3 py-1 text-sm font-semibold rounded-full bg-blue-100 text-blue-800 flex items-center space-x-2';
+                        statusBadge.innerHTML = `<i class="fa-solid fa-spinner animate-spin"></i><span>Running (${job.progress}%)</span>`;
+                    } else if (job.status === 'completed') {
+                        statusBadge.className = 'px-3 py-1 text-sm font-semibold rounded-full bg-green-100 text-green-800 flex items-center space-x-2';
+                        statusBadge.innerHTML = '<i class="fa-solid fa-check-circle"></i><span>Completed</span>';
+                    } else if (job.status === 'failed') {
+                        statusBadge.className = 'px-3 py-1 text-sm font-semibold rounded-full bg-red-100 text-red-800 flex items-center space-x-2';
+                        statusBadge.innerHTML = '<i class="fa-solid fa-exclamation-triangle"></i><span>Failed</span>';
+                    } else if (job.status === 'pending') {
+                        statusBadge.className = 'px-3 py-1 text-sm font-semibold rounded-full bg-yellow-100 text-yellow-800 flex items-center space-x-2';
+                        statusBadge.innerHTML = '<i class="fa-solid fa-spinner animate-pulse"></i><span>Pending</span>';
+                    }
+                }
+                
+                // Update View Results button based on status
+                if (viewResultsButton) {
+                    if (job.status === 'running') {
+                        // Replace with disabled button if not already disabled
+                        if (viewResultsButton.tagName === 'A') {
+                            const disabledButton = document.createElement('button');
+                            disabledButton.disabled = true;
+                            disabledButton.className = 'px-3 py-1 bg-slate-400 text-slate-200 font-bold rounded-lg cursor-not-allowed';
+                            disabledButton.textContent = 'View Results';
+                            viewResultsButton.parentNode.replaceChild(disabledButton, viewResultsButton);
+                        }
+                    } else if (viewResultsButton.tagName === 'BUTTON') {
+                        // Replace disabled button with enabled link
+                        const enabledLink = document.createElement('a');
+                        enabledLink.href = `/review-results/${jobId}`;
+                        enabledLink.className = 'px-3 py-1 bg-indigo-600 text-white font-bold rounded-lg hover:bg-indigo-700 transition-colors';
+                        enabledLink.textContent = 'View Results';
+                        viewResultsButton.parentNode.replaceChild(enabledLink, viewResultsButton);
+                    }
+                }
+            })
+            .catch(error => {
+                console.error(`Error fetching status for job ${jobId}:`, error);
+            });
+    });
+}
+
+// Function to update image usage information
+function updateImageUsage() {
+    fetch('/api/user/image-usage')
+        .then(response => response.json())
+        .then(data => {
+            // Update dashboard elements
+            const imagesToday = document.getElementById('dashboard-images-today');
+            const imagesTotal = document.getElementById('dashboard-images-total');
+            const dailyLimit = document.getElementById('dashboard-daily-limit');
+            const totalLimit = document.getElementById('dashboard-total-limit');
+            const remainingToday = document.getElementById('dashboard-remaining-today');
+            const remainingTotal = document.getElementById('dashboard-remaining-total');
+            
+            if (imagesToday) imagesToday.textContent = data.images_today;
+            if (imagesTotal) imagesTotal.textContent = data.images_this_month;
+            if (dailyLimit) dailyLimit.textContent = `Limit: ${data.daily_limit}`;
+            if (totalLimit) totalLimit.textContent = `Limit: ${data.monthly_limit}`;
+            const fmtRemaining = (n) => n < 0 ? `${Math.abs(n)} over limit` : `${n} remaining`;
+            if (remainingToday) remainingToday.textContent = fmtRemaining(data.remaining_today);
+            if (remainingTotal) remainingTotal.textContent = fmtRemaining(data.remaining_this_month);
+
+            const criticalThreshold = 5;
+
+            if (data.remaining_today <= criticalThreshold) {
+                if (remainingToday) remainingToday.classList.add('text-red-600', 'font-semibold');
+            } else {
+                if (remainingToday) remainingToday.classList.remove('text-red-600', 'font-semibold');
+            }
+
+            if (data.remaining_this_month <= criticalThreshold) {
+                if (remainingTotal) remainingTotal.classList.add('text-red-600', 'font-semibold');
+            } else {
+                if (remainingTotal) remainingTotal.classList.remove('text-red-600', 'font-semibold');
+            }
+        })
+        .catch(error => {
+            console.error('Error fetching image usage:', error);
+        });
+}
+
+// Update stats and job statuses on page load
+document.addEventListener('DOMContentLoaded', function() {
+    updateQueueStats();
+    updateJobStatuses();
+    updateImageUsage(); // Initial call for image usage
+    
+    // Set up refresh button event listener
+    const refreshButton = document.getElementById('dashboard-refresh-usage');
+    if (refreshButton) {
+        refreshButton.addEventListener('click', updateImageUsage);
+    }
+    
+    // Set up automatic refresh
+    setInterval(() => {
+        updateQueueStats();
+        updateJobStatuses();
+        updateImageUsage(); // Refresh image usage periodically
+    }, {{ config.DASHBOARD_REFRESH_MS | default(5000) }});
+    
+    // Check image dimensions and show warnings
+    function checkImageDimensions() {
+        const images = document.querySelectorAll('img[data-check-dimensions="true"]');
+        images.forEach(img => {
+            if (img.complete && img.naturalWidth && img.naturalHeight) {
+                checkSingleImage(img);
+            } else {
+                img.addEventListener('load', function() {
+                    checkSingleImage(this);
+                }, { once: true });
+            }
+        });
+    }
+    
+    function checkSingleImage(img) {
+        const width = img.naturalWidth;
+        const height = img.naturalHeight;
+        const imageType = img.getAttribute('data-image-type') || 'image';
+        
+        if (width < 500 || height < 500) {
+            const wrapper = img.parentElement;
+            if (wrapper && wrapper.classList.contains('image-wrapper')) {
+                let warning = wrapper.querySelector('.dimension-warning');
+                if (warning) {
+                    warning.style.display = 'flex';
+                }
+            }
+        }
+    }
+    
+    checkImageDimensions();
+});
+</script>
+
+{% endblock %}

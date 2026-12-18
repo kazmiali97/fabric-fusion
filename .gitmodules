@@ -1,0 +1,3 @@
+[submodule "totodev"]
+	path = totodev
+	url = git@github.com:example-org/totodev.git

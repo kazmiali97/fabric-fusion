@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+
+{% block title %}Tags - Fabric Fusion Dashboard{% endblock %}
+
+{% block content %}
+<div class="p-6 max-w-xl mx-auto animate-fade-in">
+    <h2 class="text-2xl font-bold text-slate-900 mb-6">Manage Tags</h2>
+    <div class="bg-white rounded-xl shadow-lg p-6">
+        <h3 class="text-lg font-semibold text-slate-700 mb-4">Add New Tag</h3>
+        <div class="flex gap-2 mb-6">
+            <input type="text" id="new-tag-input" placeholder="Enter new tag name" class="flex-1 p-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-shadow">
+            <button id="add-tag-btn" class="px-4 py-2 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 transition">
+                <i class="fa-solid fa-plus-circle mr-1"></i>Add Tag
+            </button>
+        </div>
+        <h3 class="text-lg font-semibold text-slate-700 mb-4">Existing Tags</h3>
+        <div id="tags-list" class="flex flex-wrap gap-2">
+            <!-- Tags will be dynamically loaded here -->
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Tags management functionality
+let tags = [];
+
+// Initialize tags data from backend API
+async function initializeTags() {
+    try {
+        const response = await fetch('/api/tags');
+        const data = await response.json();
+        
+        if (data.success) {
+            tags = data.tags;
+            renderTagsList();
+        } else {
+            console.error('Failed to load tags:', data.error);
+            showToast('Failed to load tags: ' + data.error, 'error');
+        }
+    } catch (error) {
+        console.error('Error loading tags:', error);
+        showToast('Error loading tags: ' + error.message, 'error');
+    }
+}
+
+function renderTagsList() {
+    const container = document.getElementById('tags-list');
+    
+    if (tags.length === 0) {
+        container.innerHTML = '<div class="text-center p-8 w-full text-slate-500">No tags found. Add one above.</div>';
+        return;
+    }
+    
+    container.innerHTML = tags.map(tag => `
+        <div class="tag-item flex items-center bg-slate-100 text-slate-700 rounded-full px-3 py-1 text-sm font-medium">
+            <span>${escapeHtml(tag.name)}</span>
+            <span class="text-xs text-slate-500 ml-2">(${escapeHtml(tag.count)})</span>
+            <button class="delete-tag-btn ml-2 text-red-500 hover:text-red-700 transition-colors" data-tag-id="${tag.id}">
+                <i class="fa-solid fa-times text-[10px]"></i>
+            </button>
+        </div>
+    `).join('');
+}
+
+// Event listeners
+document.addEventListener('DOMContentLoaded', function() {
+    initializeTags();
+    
+    // Add tag button
+    document.getElementById('add-tag-btn').addEventListener('click', function() {
+        handleAddTag();
+    });
+    
+    // Enter key on input
+    document.getElementById('new-tag-input').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            handleAddTag();
+        }
+    });
+    
+    // Delete tag
+    document.addEventListener('click', function(e) {
+        if (e.target.closest('.delete-tag-btn')) {
+            const tagId = parseInt(e.target.closest('.delete-tag-btn').dataset.tagId);
+            handleDeleteTag(tagId);
+        }
+    });
+});
+
+async function handleAddTag() {
+    const input = document.getElementById('new-tag-input');
+    const tagName = input.value.trim();
+    
+    if (!tagName) {
+        showToast('Please enter a tag name.', 'error');
+        return;
+    }
+    
+    // Check if tag already exists in the current list
+    const existingTag = tags.find(t => t.name.toLowerCase() === tagName.toLowerCase());
+    if (existingTag) {
+        showToast(`Tag "${tagName}" already exists.`, 'error');
+        input.value = '';
+        return;
+    }
+    
+    try {
+        const response = await fetch('/api/tags', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ name: tagName })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            // Check if tag already exists in the list
+            const existingTag = tags.find(t => t.id === data.tag.id);
+            if (!existingTag) {
+                tags.push(data.tag);
+                renderTagsList();
+                showToast(`Tag "${tagName}" added successfully.`);
+            } else {
+                showToast(`Tag "${tagName}" already exists.`, 'error');
+            }
+            input.value = '';
+        } else {
+            showToast('Failed to add tag: ' + data.error, 'error');
+        }
+    } catch (error) {
+        console.error('Error adding tag:', error);
+        showToast('Error adding tag: ' + error.message, 'error');
+    }
+}
+
+async function handleDeleteTag(tagId) {
+    const tag = tags.find(t => t.id === tagId);
+    if (!tag) return;
+    
+    if (confirm(`Are you sure you want to delete the tag "${tag.name}"? This will remove it from all linked items.`)) {
+        try {
+            const response = await fetch(`/api/tags/${tagId}`, {
+                method: 'DELETE'
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                tags = tags.filter(t => t.id !== tagId);
+                renderTagsList();
+                showToast(`Tag "${tag.name}" deleted successfully.`);
+            } else {
+                showToast('Failed to delete tag: ' + data.error, 'error');
+            }
+        } catch (error) {
+            console.error('Error deleting tag:', error);
+            showToast('Error deleting tag: ' + error.message, 'error');
+        }
+    }
+}
+
+function showToast(message, type = 'success') {
+    // Simple toast implementation
+    const toast = document.createElement('div');
+    toast.className = `fixed top-4 right-4 px-4 py-2 rounded-lg text-white z-50 ${type === 'success' ? 'bg-green-500' : 'bg-red-500'}`;
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    
+    setTimeout(() => {
+        toast.remove();
+    }, 3000);
+}
+</script>
+{% endblock %}

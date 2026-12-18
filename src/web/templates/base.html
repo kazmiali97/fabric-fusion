@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Fabric Fusion Dashboard{% endblock %}</title>
+	<link rel="icon" href="{{ url_for('static', filename='images/favicon.ico') }}">
+	<link rel="icon" type="image/png" href="{{ url_for('static', filename='images/favicon-96x96.png') }}" sizes="96x96" />
+	<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/favicon.svg') }}" />
+	<link rel="shortcut icon" href="{{ url_for('static', filename='images/favicon.ico') }}" />
+	<link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='images/apple-touch-icon.png') }}" />
+	<link rel="manifest" href="{{ url_for('static', filename='images/site.webmanifest') }}" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    {% block extra_head %}{% endblock %}
+	<link rel="stylesheet" href="{{ static_versioned('css/main.css') }}">
+    <style>
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.6);
+            align-items: center;
+            justify-content: center;
+        }
+        .modal.show {
+            display: flex;
+        }
+        .modal-content {
+            background-color: #fefefe;
+            margin: auto;
+            padding: 24px;
+            border: 1px solid #888;
+            width: 80%;
+            max-width: 500px;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+        }
+        .library-modal .modal-content {
+            max-width: 80vw;
+            height: 90vh;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        /* Dropdown Styles */
+        .dropdown-menu {
+            display: none;
+            position: absolute;
+            z-index: 20;
+        }
+        .dropdown-menu.active {
+            display: block;
+        }
+        
+        /* Toast notification styles */
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background-color: #10b981;
+            color: white;
+            padding: 12px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+            z-index: 1001;
+            transform: translateX(100%);
+            transition: transform 0.3s ease-in-out;
+        }
+        .toast.show {
+            transform: translateX(0);
+        }
+        .toast.success {
+            background-color: #10b981;
+        }
+        .toast.error {
+            background-color: #ef4444;
+        }
+        
+        /* Animation for fade-in */
+        .animate-fade-in {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        /* Selected item highlighting */
+        .selected-item {
+            outline: 3px solid #4f46e5;
+            outline-offset: 2px;
+            box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.5);
+        }
+        
+        /* Image dimension warning indicator */
+        .image-wrapper {
+            position: relative;
+            display: inline-block;
+        }
+        .dimension-warning {
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            background-color: #ef4444;
+            color: white;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            font-weight: bold;
+            z-index: 10;
+            cursor: help;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+        .dimension-warning-tooltip {
+            position: absolute;
+            bottom: 100%;
+            right: 0;
+            margin-bottom: 8px;
+            background-color: #1f2937;
+            color: #fff;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            line-height: 1.4;
+            white-space: normal;
+            width: 250px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.2s, visibility 0.2s;
+            z-index: 20;
+            pointer-events: none;
+        }
+        .dimension-warning-tooltip::after {
+            content: "";
+            position: absolute;
+            top: 100%;
+            right: 12px;
+            border-width: 5px;
+            border-style: solid;
+            border-color: #1f2937 transparent transparent transparent;
+        }
+        .dimension-warning:hover .dimension-warning-tooltip {
+            opacity: 1;
+            visibility: visible;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+    {% block body %}
+    <div class="min-h-screen flex flex-col">
+        {% if request.endpoint != 'login' and request.endpoint != 'bypass_wp' %}
+        <!-- Header -->
+        <header class="bg-white shadow-sm p-4 flex justify-between items-center z-10">
+            <div class="flex items-center">
+				<a href="{{ url_for('dashboard') }}">
+					<img src="{{ static_versioned('images/logo.png') }}" alt="Acme Apparel Logo" class="w-[100px] sm:w-[150px]">
+				</a>
+			</div>
+            <div class="flex items-center space-x-4">
+                <div class="text-right">
+                    <div class="text-slate-600 sm:block hidden">{{ user_email }}</div>
+                    {% if user_role %}
+                    <div class="text-xs text-slate-500">{{ user_role.title() }}</div>
+                    {% endif %}
+                </div>
+                <a href="{{ url_for('logout') }}" class="px-3 py-1 bg-slate-200 text-slate-800 rounded-lg hover:bg-slate-300">Logout</a>
+            </div>
+        </header>
+        
+        <!-- Main Content -->
+        <main class="flex-1 flex bg-slate-100 main-content-scroll  md:flex-row flex-col md:p-4 gap-[30px] p-[15px]">
+            <!-- Navigation -->
+            <nav class="bg-white shadow-lg py-4 px-[15px] md:w-64 w-full flex flex-col space-y-2 h-full">
+                <a href="{{ url_for('dashboard') }}" class="nav-link px-4 py-2 rounded-lg text-left font-medium hover:bg-indigo-100 {{ 'bg-indigo-100 text-indigo-700' if request.endpoint == 'dashboard' else 'text-slate-700' }}">
+                    <i class="fa-solid fa-home mr-2 w-5 text-center"></i>Dashboard
+                </a>
+                <a href="{{ url_for('new_batch') }}" class="nav-link px-4 py-2 rounded-lg text-left font-medium hover:bg-indigo-100 {{ 'bg-indigo-100 text-indigo-700' if request.endpoint == 'new_batch' else 'text-slate-700' }}">
+                    <i class="fa-solid fa-plus-circle mr-2 w-5 text-center"></i>Create New Batch
+                </a>
+                <a href="{{ url_for('history') }}" class="nav-link px-4 py-2 rounded-lg text-left font-medium hover:bg-indigo-100 {{ 'bg-indigo-100 text-indigo-700' if request.endpoint == 'history' else 'text-slate-700' }}">
+                    <i class="fa-solid fa-history mr-2 w-5 text-center"></i>Batch Job History
+                </a>
+                
+                <hr class="border-t border-slate-200 my-2">
+                <span class="text-xs text-slate-400 font-semibold uppercase px-4">Libraries</span>
+                
+                <a href="{{ url_for('models') }}" class="nav-link px-4 py-2 rounded-lg text-left font-medium hover:bg-indigo-100 {{ 'bg-indigo-100 text-indigo-700' if request.endpoint == 'models' else 'text-slate-700' }}">
+                    <i class="fa-solid fa-user-friends mr-2 w-5 text-center"></i>Models
+                </a>
+                <a href="{{ url_for('swatch_cad') }}" class="nav-link px-4 py-2 rounded-lg text-left font-medium hover:bg-indigo-100 {{ 'bg-indigo-100 text-indigo-700' if request.endpoint == 'swatch_cad' else 'text-slate-700' }}">
+                    <i class="fa-solid fa-palette mr-2 w-5 text-center"></i>Swatch & CAD
+                </a>
+
+                <hr class="border-t border-slate-200 my-2">
+                <span class="text-xs text-slate-400 font-semibold uppercase px-4">Admin</span>
+                
+                <a href="{{ url_for('custom_instructions') }}" class="nav-link px-4 py-2 rounded-lg text-left font-medium hover:bg-indigo-100 {{ 'bg-indigo-100 text-indigo-700' if request.endpoint == 'custom_instructions' else 'text-slate-700' }}">
+                    <i class="fa-solid fa-book mr-2 w-5 text-center"></i>Base Instructions
+                </a>
+                <a href="{{ url_for('tags') }}" class="nav-link px-4 py-2 rounded-lg text-left font-medium hover:bg-indigo-100 {{ 'bg-indigo-100 text-indigo-700' if request.endpoint == 'tags' else 'text-slate-700' }}">
+                    <i class="fa-solid fa-tags mr-2 w-5 text-center"></i>Tags
+                </a>
+                {% if user_role == 'admin' %}
+                <a href="{{ url_for('user_management') }}" class="nav-link px-4 py-2 rounded-lg text-left font-medium hover:bg-indigo-100 {{ 'bg-indigo-100 text-indigo-700' if request.endpoint == 'user_management' else 'text-slate-700' }}">
+                    <i class="fa-solid fa-users-cog mr-2 w-5 text-center"></i>User Management
+                </a>
+                {% endif %}
+            </nav>
+            
+            <!-- Page Content -->
+			<div class="flex-1 bg-white rounded-xl shadow-lg animate-fade-in w-full md:w-[calc(100%_-_286px)]">
+                {% with messages = get_flashed_messages() %}
+                    {% if messages %}
+                        <div class="p-4 pb-0">
+                            {% for message in messages %}
+                                <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-4">
+                                    {{ message }}
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                {% endwith %}
+                
+                {% block content %}{% endblock %}
+            </div>
+        </main>
+		<footer class="shadow-lg py-4 px-[15px] text-center text-slate-500 bg-black text-white">
+			<p class="text-white">© 2025 Acme Apparel.</p>
+		</footer>
+        {% endif %}
+        
+        <!-- Lightbox Modal -->
+        <div id="lightbox" class="lightbox">
+            <span id="lightbox-close" class="lightbox-close">&times;</span>
+            <img id="lightbox-image" class="lightbox-content" src="">
+        </div>
+    </div>
+    {% endblock %}
+	<script src="{{ static_versioned('js/main.js') }}"></script>
+    
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

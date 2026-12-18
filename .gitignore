@@ -1,0 +1,36 @@
+config._THIS_IS_*_ENV_.sh
+db/*
+logs/*
+tmp/*
+web_data/
+volatile/*
+venv*
+*.tmp
+tmp.*
+*.swp
+.python-version
+*.sqlite
+.cursor/
+# VSC, Python, and Mac-centric items follow
+*.pyc
+*.pyo
+__pycache__/
+**/.ipynb_checkpoints/
+
+# macOS system files
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+**/.DS_Store
+
+.venv
+aws_rootkey_confidential.csv
+**/tmp*.pdf
+.chainlit/*
+# Environment files - .env contains secrets, .env.template is safe to commit
+.env
+.env.local
+.env.*.local
+.vscode/*
+.qodo
